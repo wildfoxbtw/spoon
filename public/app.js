@@ -20,9 +20,10 @@ const nativeBack = v('6.1');
 
 // ——— стан
 const KEY = 'lozhka1', todayIso = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
-const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [] }, plan: null, ticks: [], own: [] });
+const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [] }, plan: null, ticks: [], own: [] });
+const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a } });
 let S = fresh(), P = { items: {} }, sheet = null, sheetArg = null, msg = '';
-try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = x; } catch {}
+try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = migrate(x); } catch {}
 
 const cloud = v('6.9') ? tg.CloudStorage : null; let cloudT;
 function save() {
@@ -36,7 +37,7 @@ function save() {
 function loadCloud() {
   cloud?.getItem('n', (e, n) => { if (e || !+n) return;
     const keys = Array.from({ length: +n }, (_, i) => 's' + i);
-    cloud.getItems(keys, (e2, r) => { try { const x = JSON.parse(keys.map(k => r[k]).join('')); if (x.a && x.t > S.t) { S = x; render(); } } catch {} }); });
+    cloud.getItems(keys, (e2, r) => { try { const x = JSON.parse(keys.map(k => r[k]).join('')); if (x.a && x.t > S.t) { S = migrate(x); render(); } } catch {} }); });
 }
 
 // ——— формат
@@ -44,7 +45,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uah = n => Math.round(n).toLocaleString('uk-UA').replace(/\s/g, '\u00a0') + '\u00a0₴';
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + '\u00a0' + (m === 1 && h !== 11 ? a : m > 1 && m < 5 && (h < 12 || h > 14) ? b : c); };
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-const MEAL = { lunch: 'Обід', box: 'Ланчбокс', dinner: 'Вечеря' };
+const ORDER = ['breakfast', 'lunch', 'box', 'dinner'];
+const MEAL = { breakfast: 'Сніданок', lunch: 'Обід', box: 'Ланчбокс', dinner: 'Вечеря' };
 const date = (iso, add = 0) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d + add); };
 function qty(id, q) {
   const g = ING[id];
@@ -65,13 +67,14 @@ const opt = (act, val, on, e, t, sub = '', cls = '') => `<button class="opt ${cl
 const chip = (act, val, on, t) => `<button class="chip" data-act="${act}" data-v="${val}" aria-pressed="${on}">${t}</button>`;
 
 // ——— анкета
-const suggested = () => Math.round((portions(S.a) * (S.a.meals.length > 1 ? 1150 : 800)) / 100) * 100;
+const suggested = () => { const on = m => S.a.meals.includes(m), per = (on('dinner') || on('prep') ? 800 : 0) + (on('lunch') || on('box') ? 350 : 0) + (on('breakfast') ? 300 : 0); return Math.min(10000, Math.max(500, Math.round(portions(S.a) * per / 100) * 100)); };
 const dayPick = k => `<div class="days">${WD.map((d, i) => opt(k, i, S.a[k].includes(i), '', d)).join('')}</div>`;
+const DAYS = [['breakfast', 'breakfastDays', 'сніданок'], ['lunch', 'lunchDays', 'обід'], ['box', 'boxDays', 'ланчбокс']];
 const STEPS = [
   { id: 'who', q: 'Кого годуємо?', view: a => `<div class="art">${table(a.adults, a.kids)}</div><div class="stack">${[['adults', 'Дорослі', 'повна порція', 1], ['kids', 'Діти', 'менша порція', 0]].map(([k, t, s, min]) => `<div class="row"><div><h3>${t}</h3><p class="soft">${s}</p></div><div class="stepper"><button data-act="dec" data-v="${k}" aria-label="Менше: ${t}" ${a[k] <= min ? 'disabled' : ''}>−</button><b>${a[k]}</b><button data-act="inc" data-v="${k}" aria-label="Більше: ${t}" ${a[k] >= 6 ? 'disabled' : ''}>+</button></div></div>`).join('')}</div>` },
-  { id: 'meals', q: 'Що плануємо?', ok: a => a.meals.length, view: a => `<div class="stack">${[['lunch', 'Обід', 'учорашня вечеря або щось швидке', '🥪'], ['dinner', 'Вечеря', 'головна страва щодня', '🍲'], ['box', 'Ланчбокс', 'з собою на роботу чи до школи', '🍱'], ['prep', 'Готую наперед', 'одна вечеря на два дні', '🫙']].map(([k, t, s, e]) => opt('meals', k, a.meals.includes(k), e, t, s, 'wide')).join('')}</div>` },
-  { id: 'days', q: a => a.meals.includes('lunch') ? 'У які дні обід?' : 'У які дні ланчбокс?', skip: a => !a.meals.includes('lunch') && !a.meals.includes('box'), ok: a => (!a.meals.includes('lunch') || a.lunchDays.length) && (!a.meals.includes('box') || a.boxDays.length),
-    view: a => (a.meals.includes('lunch') ? dayPick('lunchDays') : '') + (a.meals.includes('box') ? (a.meals.includes('lunch') ? '<h2>А ланчбокс?</h2>' : '') + dayPick('boxDays') : '') },
+  { id: 'meals', q: 'Що плануємо?', ok: a => a.meals.length, view: a => `<div class="stack">${[['breakfast', 'Сніданок', 'дуже швидкий, 5–12 хвилин', '🍳'], ['lunch', 'Обід', 'учорашня вечеря або щось швидке', '🥪'], ['dinner', 'Вечеря', 'головна страва щодня', '🍲'], ['box', 'Ланчбокс', 'з собою на роботу чи до школи', '🍱'], ['prep', 'Готую наперед', 'одна вечеря на два дні', '🫙']].map(([k, t, s, e]) => opt('meals', k, a.meals.includes(k), e, t, s, 'wide')).join('')}</div>` },
+  { id: 'days', q: a => { const l = DAYS.filter(([m]) => a.meals.includes(m)); return l.length === 1 ? `У які дні ${l[0][2]}?` : 'У які дні?'; }, skip: a => !DAYS.some(([m]) => a.meals.includes(m)), ok: a => DAYS.every(([m, k]) => !a.meals.includes(m) || a[k].length),
+    view: a => { const l = DAYS.filter(([m]) => a.meals.includes(m)); return l.map(([m, k]) => (l.length > 1 ? `<h2>${MEAL[m]}</h2>` : '') + dayPick(k)).join(''); } },
   { id: 'budget', q: 'Бюджет на тиждень?', view: a => { if (!a.budget) a.budget = suggested(); return `<div class="budget"><div class="num" id="bnum">${uah(a.budget)}</div><div><input type="range" id="budget" aria-label="Бюджет на тиждень" min="500" max="10000" step="100" value="${a.budget}" style="--p:${(a.budget - 500) / 95}%"><div class="ends soft"><span>500 ₴</span><span>10 000 ₴</span></div></div><p class="soft">Рахуємо цілими упаковками, як на касі.</p></div>`; } },
   { id: 'moods', q: 'Чого хочеться?', view: a => `<div class="grid2">${MOODS.map(([k, t, e]) => opt('moods', k, a.moods.includes(k), e, t)).join('')}</div>` },
   { id: 'diet', q: 'Як ви харчуєтесь?', view: a => `<div class="grid2">${DIETS.map(([k, t, s, e]) => opt('diets', k, a.diets.includes(k), e, t, s)).join('')}</div>` },
@@ -118,7 +121,7 @@ function planView() {
   return `<main><section class="hero"><div class="head">${logo}<button class="ghost" style="background:#ffffff24" data-act="again">Інший варіант</button></div><h1>${hello()}</h1><div class="tiles"><button class="tile" data-act="tab" data-v="list"><span class="soft">Покупки</span><b>${done} з ${need.length}</b><div class="bar"><i style="width:${need.length ? done / need.length * 100 : 100}%"></i></div></button><div class="tile"><span class="soft">${over ? 'Понад бюджет' : 'Залишиться'}</span><b>${uah(Math.abs(left))}</b><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, b.total / a.budget * 100)}%"></i></div></div></div><p class="soft">Кошик ${uah(b.total)} з ${uah(a.budget)}${pricedAt() ? ` · ціни Сільпо на ${pricedAt()}` : ''}</p></section>
   ${past ? '<p class="note">Цей тиждень уже минув. <button class="ghost" data-act="again">Скласти новий</button></p>' : ''}${over ? `<p class="note bad">Дешевше під ці відповіді не вийшло. Спробуйте «Інший варіант», замініть страву або збільште бюджет.</p>` : ''}${unknownNote(b.unknown)}
   <h2>${plural(p.cooks.length, 'приготування', 'приготування', 'приготувань')} на тиждень</h2>
-  ${Array.from({ length: 7 }, (_, d) => { const ss = p.slots.filter(s => s.day === d).sort((x, y) => (x.meal === 'dinner') - (y.meal === 'dinner')); if (!ss.length) return ''; const dt = date(p.start, d); return `<section class="day"><div><span class="soft">${WD[(dt.getDay() + 6) % 7]}</span><b>${dt.getDate()}</b></div><div>${ss.map(s => { const c = p.cooks[s.k], r = byId[c.r], bd = badge(r); return `<button class="meal" data-act="meal" data-v="${s.k}">${dish(r)}<div><span class="soft">${MEAL[s.meal]}</span> ${!s.left && bd ? `<span class="tag">${bd}</span>` : ''}<b>${r.name}</b><span class="soft">${s.left ? 'уже приготовлено, лише розігріти' : `${r.time} хв · ${uah(cookCost(c))}`}</span></div></button>`; }).join('')}</div></section>`; }).join('')}</main>${tabs()}`;
+  ${Array.from({ length: 7 }, (_, d) => { const ss = p.slots.filter(s => s.day === d).sort((x, y) => ORDER.indexOf(x.meal) - ORDER.indexOf(y.meal)); if (!ss.length) return ''; const dt = date(p.start, d); return `<section class="day"><div><span class="soft">${WD[(dt.getDay() + 6) % 7]}</span><b>${dt.getDate()}</b></div><div>${ss.map(s => { const c = p.cooks[s.k], r = byId[c.r], bd = badge(r); return `<button class="meal" data-act="meal" data-v="${s.k}">${dish(r)}<div><span class="soft">${MEAL[s.meal]}</span> ${!s.left && bd ? `<span class="tag">${bd}</span>` : ''}<b>${r.name}</b><span class="soft">${s.left ? 'уже приготовлено, лише розігріти' : `${r.time} хв · ${uah(cookCost(c))}`}</span></div></button>`; }).join('')}</div></section>`; }).join('')}</main>${tabs()}`;
 }
 
 const packText = (id, x) => x.unknown ? 'ціну не знайдено' : P.items[id].pieces ? x.packs * P.items[id].pieces + ' шт' : x.packs ? `${x.packs} × ${P.items[id].size >= 1000 ? String(P.items[id].size / 1000).replace('.', ',') + (ING[id].unit === 'ml' ? ' л' : ' кг') : P.items[id].size + { g: ' г', ml: ' мл', pc: ' шт' }[ING[id].unit]}` : `${x.get >= 1000 ? String(x.get / 1000).replace('.', ',') + ' кг' : x.get + ' г'} на вагу`;
@@ -193,7 +196,7 @@ const ACT = {
   next() { if (editing) { editing = false; return make(true); } if (S.step === STEPS.length) return make(true); do S.step++; while (STEPS[S.step - 1].skip?.(S.a)); },
   back, tab(x) { S.tab = x; }, again() { make(false); toast('Готово, ось новий тиждень'); },
   inc(k) { S.a[k]++; }, dec(k) { S.a[k]--; },
-  meals(x) { S.a.meals = flip(S.a.meals, x); }, lunchDays(x) { S.a.lunchDays = flip(S.a.lunchDays, +x); }, boxDays(x) { S.a.boxDays = flip(S.a.boxDays, +x); },
+  meals(x) { S.a.meals = flip(S.a.meals, x); if (!editing) S.a.budget = 0; }, breakfastDays(x) { S.a.breakfastDays = flip(S.a.breakfastDays, +x); }, lunchDays(x) { S.a.lunchDays = flip(S.a.lunchDays, +x); }, boxDays(x) { S.a.boxDays = flip(S.a.boxDays, +x); },
   moods(x) { S.a.moods = flip(S.a.moods, x); }, dislikes(x) { S.a.dislikes = flip(S.a.dislikes, x); }, have(x) { S.a.have = flip(S.a.have, x); }, gear(x) { S.a.gear = flip(S.a.gear, x); },
   diets(x) { S.a.diets = x === 'all' ? ['all'] : flip(S.a.diets.filter(d => d !== 'all'), x); if (!S.a.diets.length) S.a.diets = ['all']; },
   allergies(x) { S.a.allergies = x ? flip(S.a.allergies, x) : []; },

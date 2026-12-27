@@ -6,7 +6,7 @@ import { parseSize, pick } from '../scripts/sync-prices.mjs';
 
 // Умовні ціни, лише для тестів
 const prices = Object.fromEntries(Object.entries(ING).map(([k, g]) => [k, { price: g.cat === 'meat' ? 150 : 50, size: g.unit === 'pc' ? 10 : g.find.pack[0] }]));
-const base = { adults: 2, kids: 1, meals: ['lunch', 'dinner'], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 6000, moods: [], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil'], gear: ['hob', 'oven'], saved: [] };
+const base = { breakfastDays: [0, 1, 2, 3, 4, 5, 6], adults: 2, kids: 1, meals: ['lunch', 'dinner'], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 6000, moods: [], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil'], gear: ['hob', 'oven'], saved: [] };
 
 test('усі інгредієнти страв існують', () => { for (const r of RECIPES) for (const i in r.ing) assert.ok(ING[i], `${r.id}: ${i}`); });
 test('тиждень заповнено на всі прийоми', () => { for (let s = 0; s < 7; s++) assert.equal(build(base, prices, s, s).slots.length, 14); });
@@ -20,3 +20,5 @@ test('страва без відповідної техніки не підхо�
 test('купуємо цілими упаковками, вагове — по 50 г', () => { assert.equal(buy('rice', 1100, { price: 60, size: 1000 }).cost, 120); assert.equal(buy('rice', 900, { price: 60, size: 1000 }).cost, 60); assert.equal(buy('potato', 520, { price: 20, size: 1000, weighed: true }).cost, 11); });
 test('розбір фасовки', () => { assert.deepEqual(parseSize('1,5 л'), { size: 1500, unit: 'ml' }); assert.deepEqual(parseSize('500г'), { size: 500, unit: 'g' }); assert.deepEqual(parseSize('4*125г'), { size: 500, unit: 'g' }); assert.deepEqual(parseSize('10шт'), { size: 10, unit: 'pc' }); });
 test('підбір товару: відсіює чуже, бере найдешевше за одиницю', () => { const p = pick(ING.rice, [{ title: 'Локшина рисова', price: 1, displayRatio: '1кг' }, { title: 'Рис довгозернистий А', price: 70, displayRatio: '1кг' }, { title: 'Рис довгозернистий Б', price: 50, displayRatio: '800г' }]); assert.equal(p.title, 'Рис довгозернистий Б'); });
+test('сніданки: щодня, швидкі (крім обраних довших), з урахуванням дієти', () => { const a = { ...base, meals: ['breakfast', 'dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6] }; for (const diets of [['all'], ['vegan'], ['gf'], ['lowcarb']]) { const p = build({ ...a, diets }, prices, 0, 4), bf = p.slots.filter(s => s.meal === 'breakfast'); assert.equal(bf.length, 7, diets[0]); assert.ok(bf.every(s => byId[p.cooks[s.k].r].time <= 12), diets[0]); } });
+test('кожна страва має покрокову інструкцію', () => { for (const r of RECIPES) assert.ok(r.steps.length >= 4, r.id); });

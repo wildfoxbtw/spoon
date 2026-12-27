@@ -76,6 +76,7 @@ function skeleton(a, start, pool) {
   const din = {}, loPool = pool.d.some(r => r.lo);
   for (let d = 0; d < 7; d++) {
     const wd = (start + d) % 7;
+    if (on('breakfast') && a.breakfastDays.includes(wd)) add(d, 'breakfast', 's', P);
     for (const [m, days, kind] of [['lunch', a.lunchDays, 'l'], ['box', a.boxDays, 'b']]) {
       if (!on(m) || !days.includes(wd)) continue;
       const prev = din[d - 1];
@@ -93,7 +94,7 @@ function skeleton(a, start, pool) {
 
 export function pools(a) {
   const ok = RECIPES.filter(r => fits(r, a));
-  return { d: ok.filter(r => r.d), l: ok.filter(r => r.l), b: ok.filter(r => r.b) };
+  return { s: ok.filter(r => r.s), d: ok.filter(r => r.d), l: ok.filter(r => r.l), b: ok.filter(r => r.b) };
 }
 
 /**
