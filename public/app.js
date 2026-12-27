@@ -208,7 +208,7 @@ function cookSheet() {
   ${timers.length ? `<div class="chips">${timers.map(t => `<button class="chip" data-act="untimer" data-v="${t.id}" aria-label="Прибрати таймер кроку ${t.step + 1}">Крок ${t.step + 1}: <b data-t="${t.id}">${t.done ? 'готово' : clock(secondsLeft(t))}</b> ✕</button>`).join('')}</div>` : ''}
   <p class="step" aria-live="polite">${text}</p>
   ${sec && !running ? `<button class="ghost" data-act="timer" data-v="${sec}">Запустити таймер на ${sec < 60 ? sec + ' с' : sec / 60 + ' хв'}</button>` : ''}
-  <details><summary>Інгредієнти</summary>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</details>
+  <section><h2>Інгредієнти</h2>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</section>
   </div><div class="foot"><div class="grid2"><button class="ghost" data-act="step" data-v="-1" ${cookStep ? '' : 'disabled'}>Назад</button><button class="cta" data-act="step" data-v="1">${cookStep + 1 === n ? 'Готово' : 'Далі'}</button></div></div></div>`;
 }
 function swapSheet() {
