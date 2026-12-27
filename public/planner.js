@@ -126,6 +126,20 @@ export function carry(plan, ticks, have, prices, elapsed, now) {
   return out;
 }
 
+// грамів у склянці (250 мл) та в столовій ложці з невеликою гіркою
+const VOLUME = { buckwheat: [210, 25], rice: [230, 25], bulgur: [230, 20], lentil: [220, 25], oats: [90, 12], sugar: [200, 25] };
+const CUPS = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '1']];
+const half = x => String(Math.round(x * 2) / 2).replace('.', ',');
+
+/** Міра для круп і цукру: склянки, а для малих кількостей — ложки. Для решти продуктів — порожній рядок. */
+export function measure(id, grams) {
+  if (!VOLUME[id]) return '';
+  const [cup, spoon] = VOLUME[id], cups = grams / cup;
+  if (cups < .23) return grams < spoon * .75 ? `${Math.max(1, Math.round(grams / (spoon / 3)))}\u00a0ч.\u00a0л.` : `${half(grams / spoon)}\u00a0ст.\u00a0л.`;
+  if (cups > 1.1) { const n = Math.round(cups * 4) / 4, whole = Math.floor(n), rest = { .25: '¼', .5: '½', .75: '¾' }[n - whole] || ''; return `${whole}${rest}\u00a0скл.`; }
+  return `${CUPS.reduce((a, b) => Math.abs(b[0] - cups) < Math.abs(a[0] - cups) ? b : a)[1]}\u00a0скл.`;
+}
+
 function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** Скелет тижня: які страви обирати, а де — залишки. Дні 0..6 від сьогодні; wd(d) — день тижня, пн = 0. */

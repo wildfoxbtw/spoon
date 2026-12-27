@@ -1,5 +1,5 @@
 import { ING, RECIPES, CATS, MOODS, DIETS, ALLERGENS, DISLIKES, GEAR } from './data.js';
-import { byId, build, basket, trips, carry, amounts, buy, macros, swaps, portions, fits } from './planner.js';
+import { byId, build, basket, trips, carry, amounts, measure, buy, macros, swaps, portions, fits } from './planner.js';
 import { dish, table, kitchen, cart } from './art.js';
 
 // ——— Telegram
@@ -57,6 +57,8 @@ function qty(id, q) {
   const pc = g.pc ? Math.round(q / g.pc * 2) / 2 : 0;
   return w + '\u00a0' + u[+big] + (pc >= .5 ? ` (≈${String(pc).replace('.', ',')}\u00a0шт)` : '');
 }
+// у рецептах до грамів додаємо склянки чи ложки
+const rqty = (id, q) => { const m = measure(id, q); return qty(id, q) + (m ? ` (≈${m})` : ''); };
 const pricedAt = () => P.updatedAt ? new Date(P.updatedAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) : '';
 const bask = () => basket(S.plan.cooks, S.a.have, P.items, amounts(S.plan.stock));
 const shop = (split = S.split || 1) => trips(S.plan.cooks, S.plan.slots, S.a.have, P.items, split, amounts(S.plan.stock));
@@ -175,7 +177,7 @@ function recipeSheet() {
   <div class="acts" ${c ? '' : 'style="grid-template-columns:1fr 1fr"'}><button data-act="saver" data-v="${r.id}" aria-pressed="${saved}">${ic('save')}${saved ? 'Збережено' : 'Зберегти'}</button>${c ? `<button data-act="swap" data-v="${k}">${ic('swap')}Замінити</button>` : ''}<button data-act="sharer" data-v="${r.id}">${ic('share')}Поділитися</button></div>
   <button class="cta" data-act="cook">Почати готувати</button>
   <section class="macro"><svg viewBox="0 0 120 120" role="img" aria-label="${Math.round(m.kcal)} ккал">${parts.map(([, g, kc, col]) => { const f = g * kc / sum * 100, o = off; off += f; return `<circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${Math.max(0, f - 1.2)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`; }).join('')}<text x="60" y="62" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="23" fill="currentColor">${Math.round(m.kcal)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">ккал</text></svg><div>${parts.map(([t, g, , col]) => `<div class="kv" style="padding:6px 0"><span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};margin-inline-end:8px"></span>${t}</span><b>${Math.round(g)} г</b></div>`).join('')}<p class="soft" style="margin-top:6px">на дорослу порцію, орієнтовно</p></div></section>
-  <section><div class="head"><h2>Інгредієнти</h2><span class="soft">${c ? `на ${plural(eats * (S.a.adults + S.a.kids), 'порцію', 'порції', 'порцій')}` : 'на 1 порцію'}</span></div>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</section>
+  <section><div class="head"><h2>Інгредієнти</h2><span class="soft">${c ? `на ${plural(eats * (S.a.adults + S.a.kids), 'порцію', 'порції', 'порцій')}` : 'на 1 порцію'}</span></div>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${rqty(i, q * por)}</b></div>`).join('')}${Object.keys(r.ing).some(i => measure(i, 100)) ? '<p class="soft" style="margin-top:8px">Склянка — 250 мл, ложки з невеликою гіркою.</p>' : ''}</section>
   <section class="stack"><h2>Приготування</h2><ol>${r.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol></section>
   <button class="ghost" data-act="block" data-v="${r.id}">${S.a.blocked.includes(r.id) ? 'Пропонувати цю страву знову' : 'Не пропонувати цю страву'}</button></div></div>`;
 }
@@ -208,7 +210,7 @@ function cookSheet() {
   ${timers.length ? `<div class="chips">${timers.map(t => `<button class="chip" data-act="untimer" data-v="${t.id}" aria-label="Прибрати таймер кроку ${t.step + 1}">Крок ${t.step + 1}: <b data-t="${t.id}">${t.done ? 'готово' : clock(secondsLeft(t))}</b> ✕</button>`).join('')}</div>` : ''}
   <p class="step" aria-live="polite">${text}</p>
   ${sec && !running ? `<button class="ghost" data-act="timer" data-v="${sec}">Запустити таймер на ${sec < 60 ? sec + ' с' : sec / 60 + ' хв'}</button>` : ''}
-  <section><h2>Інгредієнти</h2>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</section>
+  <section><h2>Інгредієнти</h2>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${rqty(i, q * por)}</b></div>`).join('')}</section>
   </div><div class="foot"><div class="grid2"><button class="ghost" data-act="step" data-v="-1" ${cookStep ? '' : 'disabled'}>Назад</button><button class="cta" data-act="step" data-v="1">${cookStep + 1 === n ? 'Готово' : 'Далі'}</button></div></div></div>`;
 }
 function swapSheet() {
@@ -253,7 +255,7 @@ const ACT = {
   allergies(x) { S.a.allergies = x ? flip(S.a.allergies, x) : []; },
   meal(k) { sheet = 'meal'; sheetArg = k; }, recipe(id) { sheet = 'recipe'; sheetArg = id; }, swap() { sheet = 'swap'; },
   doswap(id) { S.plan.cooks[+sheetArg].r = id; S.ticks = S.ticks.filter(k => shop(1)[0].rows.some(r => r.keys.includes(k))); sheet = sheetArg = null; toast('Страву замінено, список оновлено'); },
-  saver(id) { S.a.saved = flip(S.a.saved, id); }, sharer(id) { const r = byId[id]; share(`${r.name}\n\n${Object.entries(r.ing).map(([i, q]) => `• ${ING[i].name}: ${qty(i, q)}`).join('\n')}\n\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`); return false; },
+  saver(id) { S.a.saved = flip(S.a.saved, id); }, sharer(id) { const r = byId[id]; share(`${r.name}\n\n${Object.entries(r.ing).map(([i, q]) => `• ${ING[i].name}: ${rqty(i, q)}`).join('\n')}\n\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`); return false; },
   tick(x) { const list = shop(), at = current(list), r = list[at].rows.find(y => y.id === x), was = bought(r); tripSel = at; S.ticks = S.ticks.filter(k => !r.keys.includes(k)); if (!was) S.ticks.push(...r.keys); },
   split(n) { S.split = +n; tripSel = null; }, trip(i) { tripSel = +i; }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
   copy() { copy(listText(true)); return false; }, share() { share(listText()); return false; },
