@@ -184,7 +184,7 @@ function listView() {
 let lookF = 'all';
 function lookView() {
   const rs = RECIPES.filter(r => lookF === 'all' ? true : lookF === 'fit' ? fits(r, S.a) : lookF === 'saved' ? S.a.saved.includes(r.id) : r.moods.includes(lookF));
-  return `<main><h1>Усі страви</h1><input class="field" id="find" type="search" placeholder="Назва страви" aria-label="Пошук страви"><div class="scroll">${[['all', 'Усі'], ['fit', 'Мені підходять'], ['saved', 'Збережені'], ...MOODS].map(([k, t]) => chip('lookf', k, lookF === k, t)).join('')}</div>${rs.length ? `<div class="stack">${rs.map(r => `<button class="meal" data-act="recipe" data-v="${r.id}">${dish(r)}<div><b>${r.name}</b><span class="soft">${r.time} хв · ${Math.round(macros(r).kcal)} ккал</span><span class="soft">${ABOUT[r.id][0]}</span></div></button>`).join('')}</div>` : '<p class="note">Тут поки порожньо. Відкрийте страву й натисніть «Зберегти».</p>'}</main>${tabs()}`;
+  return `<main><h1>Усі страви</h1><input class="field" id="find" type="search" placeholder="Назва страви" aria-label="Пошук страви"><div class="scroll">${[['all', 'Усі'], ['fit', 'Мені підходять'], ['saved', 'Збережені'], ...MOODS].map(([k, t]) => chip('lookf', k, lookF === k, t)).join('')}</div>${rs.length ? `<div class="stack">${rs.map(r => `<button class="meal" data-act="recipe" data-v="${r.id}">${dish(r)}<div><b>${r.name}</b><span class="soft">${r.time} хв · ${Math.round(macros(r).kcal)} ккал · ${ABOUT[r.id][0]}</span></div></button>`).join('')}</div>` : '<p class="note">Тут поки порожньо. Відкрийте страву й натисніть «Зберегти».</p>'}</main>${tabs()}`;
 }
 function meView() {
   const a = S.a, n = (l, ks) => ks.map(k => l.find(x => x[0] === k)?.[1]).join(', ');
