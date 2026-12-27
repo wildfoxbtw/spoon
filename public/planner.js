@@ -35,7 +35,7 @@ export function fits(r, a) {
   return !(a.blocked || []).includes(r.id)
     && a.diets.every(d => DIET[d](t, m))
     && !a.allergies.some(x => t.has(x))
-    && !a.dislikes.some(x => x.startsWith('tag:') ? t.has(x.slice(4)) : x in r.ing)
+    && !a.dislikes.some(x => x === 'dish:soup' ? r.soup : x.startsWith('tag:') ? t.has(x.slice(4)) : x in r.ing)
     && r.need.every(any => any.some(g => a.gear.includes(g)));
 }
 

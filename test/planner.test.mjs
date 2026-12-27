@@ -47,3 +47,4 @@ test('залишки зменшують кошик і не дублюються 
   for (const n of [1, 3, 7]) assert.equal(trips(p.cooks, p.slots, base.have, prices, n, stock).flatMap(t => t.rows).length, 0);
 });
 test('зіпсовне не переноситься надовго', () => { const plan = { cooks: [{ r: 'oatbowl', por: 1 }], slots: [{ day: 0, k: 0 }], stock: { chicken: { q: 300, at: 90 }, rice: { q: 300, at: 90 } } }; assert.deepEqual(Object.keys(carry(plan, [], [], prices, 7, 100)), ['rice']); });
+test('без супів: перших страв у меню немає, а карі й чилі лишаються', () => { const a = { ...base, dislikes: ['dish:soup'] }; for (let s = 1; s < 10; s++) assert.ok(build(a, prices, 0, s).cooks.every(c => !byId[c.r].soup)); assert.equal(RECIPES.filter(r => r.soup).length, 6); assert.ok(fits(byId.curry, a)); assert.ok(!fits(byId.borsch, a)); });
