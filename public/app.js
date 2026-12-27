@@ -122,15 +122,17 @@ function planView() {
 }
 
 const packText = (id, x) => x.unknown ? 'ціну не знайдено' : P.items[id].pieces ? x.packs * P.items[id].pieces + ' шт' : x.packs ? `${x.packs} × ${P.items[id].size >= 1000 ? String(P.items[id].size / 1000).replace('.', ',') + (ING[id].unit === 'ml' ? ' л' : ' кг') : P.items[id].size + { g: ' г', ml: ' мл', pc: ' шт' }[ING[id].unit]}` : `${x.get >= 1000 ? String(x.get / 1000).replace('.', ',') + ' кг' : x.get + ' г'} на вагу`;
+const silpo = (id, name) => P.items[id]?.slug ? 'https://silpo.ua/product/' + encodeURIComponent(P.items[id].slug) : 'https://silpo.ua/search?find=' + encodeURIComponent(name ?? ING[id].find.q);
+const link = (href, text) => `<a class="go" href="${href}" target="_blank" rel="noopener">${esc(text)} ↗</a>`;
 function listView() {
   if (!S.plan?.cooks.length) return planView();
   const b = bask(), rest = b.rows.filter(r => !r.own && !S.ticks.includes(r.id)).reduce((s, r) => s + r.cost, 0);
-  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${S.ticks.includes(r.id)}"><em>${g.emoji}</em><span class="t">${g.name}<small>${p ? esc(p.title) + ' · ' : ''}треба ${qty(r.id, r.need)}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>`; };
+  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<div class="buy"><button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${S.ticks.includes(r.id)}"><em>${g.emoji}</em><span class="t">${g.name}<small>треба ${qty(r.id, r.need)}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>${link(silpo(r.id), p ? p.title : 'Знайти в Сільпо')}</div>`; };
   const own = b.rows.filter(r => r.own);
   return `<main><h1>Список покупок</h1><div class="head"><div><p class="soft">Разом</p><p class="num" style="font-size:28px;font-weight:800">${uah(b.total)}</p></div><div style="text-align:end"><p class="soft">Ще купити</p><p class="num" style="font-size:20px">${uah(rest)}</p></div></div>
   <div class="grid2"><button class="ghost" data-act="copy">Скопіювати</button><button class="ghost" data-act="share">Поділитися</button></div>${unknownNote(b.unknown)}
   <form id="addform" class="head"><input class="field" id="add" maxlength="60" placeholder="Додати своє" aria-label="Додати свій товар"><button class="ghost">Додати</button></form>
-  ${S.own.length ? `<section><h2>${CATS.own}</h2>${S.own.map((o, i) => `<div class="item" style="grid-template-columns:minmax(0,1fr) 44px 44px" ><button class="t" style="min-height:44px" data-act="owntick" data-v="${i}"><span style="${o.d ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(o.n)}</span></button><button class="icon" data-act="owntick" data-v="${i}" aria-label="Куплено" aria-pressed="${!!o.d}">${o.d ? '✓' : '○'}</button><button class="icon" data-act="owndel" data-v="${i}" aria-label="Прибрати">${ic('x')}</button></div>`).join('')}</section>` : ''}
+  ${S.own.length ? `<section><h2>${CATS.own}</h2>${S.own.map((o, i) => `<div class="buy"><div class="item" style="grid-template-columns:minmax(0,1fr) 44px 44px" ><button class="t" style="min-height:44px" data-act="owntick" data-v="${i}"><span style="${o.d ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(o.n)}</span></button><button class="icon" data-act="owntick" data-v="${i}" aria-label="Куплено" aria-pressed="${!!o.d}">${o.d ? '✓' : '○'}</button><button class="icon" data-act="owndel" data-v="${i}" aria-label="Прибрати">${ic('x')}</button></div>${link(silpo(null, o.n), 'Знайти в Сільпо')}</div>`).join('')}</section>` : ''}
   ${Object.entries(CATS).map(([c, t]) => { const rs = b.rows.filter(r => !r.own && ING[r.id].cat === c); return rs.length ? `<section><h2>${t}</h2>${rs.map(row).join('')}</section>` : ''; }).join('')}
   ${own.length ? `<section><h2>Уже є вдома</h2><p class="soft">Торкніться, якщо все ж треба купити.</p>${own.map(r => `<button class="item" data-act="unown" data-v="${r.id}" aria-pressed="true"><em>${ING[r.id].emoji}</em><span>${ING[r.id].name}<small>треба ${qty(r.id, r.need)}</small></span><span></span><i>✓</i></button>`).join('')}</section>` : ''}
   <p class="soft">Ціни${pricedAt() ? ` на ${pricedAt()}` : ''} з сайту Сільпо. У вашому магазині вони можуть відрізнятися. Застосунок не пов’язаний із Сільпо.</p></main>${tabs()}`;
@@ -183,7 +185,7 @@ function back() {
   save(); render();
 }
 const flip = (l, x) => l.includes(x) ? l.filter(y => y !== x) : [...l, x];
-const listText = () => { const b = bask(), out = ['🛒 Список покупок']; for (const [c, t] of Object.entries(CATS)) { const rs = b.rows.filter(r => !r.own && ING[r.id].cat === c && !S.ticks.includes(r.id)); if (rs.length) out.push('', t, ...rs.map(r => `• ${ING[r.id].name}: ${packText(r.id, r)}${r.unknown ? `, ${qty(r.id, r.need)}` : `, ${uah(r.cost)}`}`)); } const own = S.own.filter(o => !o.d); if (own.length) out.push('', CATS.own, ...own.map(o => '• ' + o.n)); out.push('', `Разом ≈ ${uah(b.rows.filter(r => !r.own && !S.ticks.includes(r.id)).reduce((s, r) => s + r.cost, 0))}`); return out.join('\n'); };
+const listText = (links) => { const b = bask(), out = ['🛒 Список покупок']; for (const [c, t] of Object.entries(CATS)) { const rs = b.rows.filter(r => !r.own && ING[r.id].cat === c && !S.ticks.includes(r.id)); if (rs.length) out.push('', t, ...rs.map(r => `• ${ING[r.id].name}: ${packText(r.id, r)}${r.unknown ? `, ${qty(r.id, r.need)}` : `, ${uah(r.cost)}`}${links ? `\n  ${P.items[r.id]?.title ?? ''} ${silpo(r.id)}` : ''}`)); } const own = S.own.filter(o => !o.d); if (own.length) out.push('', CATS.own, ...own.map(o => '• ' + o.n)); out.push('', `Разом ≈ ${uah(b.rows.filter(r => !r.own && !S.ticks.includes(r.id)).reduce((s, r) => s + r.cost, 0))}`); return out.join('\n'); };
 const copy = t => navigator.clipboard.writeText(t).then(() => toast('Скопійовано'), () => toast('Не вдалося скопіювати'));
 const share = t => inTg ? tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(location.origin + location.pathname) + '&text=' + encodeURIComponent(t)) : navigator.share ? navigator.share({ text: t }).catch(e => e.name !== 'AbortError' && copy(t)) : copy(t);
 
@@ -199,11 +201,11 @@ const ACT = {
   doswap(id) { S.plan.cooks[+sheetArg].r = id; S.ticks = S.ticks.filter(i => bask().rows.some(r => r.id === i)); sheet = sheetArg = null; toast('Страву замінено, список оновлено'); },
   saver(id) { S.a.saved = flip(S.a.saved, id); }, sharer(id) { const r = byId[id]; share(`${r.name}\n\n${Object.entries(r.ing).map(([i, q]) => `• ${ING[i].name}: ${qty(i, q)}`).join('\n')}\n\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`); return false; },
   tick(x) { S.ticks = flip(S.ticks, x); }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
-  copy() { copy(listText()); return false; }, share() { share(listText()); return false; },
+  copy() { copy(listText(true)); return false; }, share() { share(listText()); return false; },
   lookf(k) { lookF = k; }, edit(id) { S.step = STEPS.findIndex(s => s.id === id) + 1; editing = true; },
   reset() { const saved = S.a.saved; S = fresh(); S.a.saved = saved; },
 };
-app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; buzz(); if (ACT[b.dataset.act](b.dataset.v) === false) return; save(); if (!app.querySelector('.loadlist')) render(); });
+app.addEventListener('click', e => { const a = e.target.closest('a.go'); if (a && inTg) { e.preventDefault(); return tg.openLink(a.href); } const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; buzz(); if (ACT[b.dataset.act](b.dataset.v) === false) return; save(); if (!app.querySelector('.loadlist')) render(); });
 app.addEventListener('keydown', e => { if (e.target.matches('.gear') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) back(); });
 app.addEventListener('input', e => { if (e.target.id === 'budget') { S.a.budget = +e.target.value; e.target.style.setProperty('--p', (S.a.budget - 500) / 95 + '%'); document.getElementById('bnum').textContent = uah(S.a.budget); buzz(); save(); } if (e.target.id === 'find') filter(e.target.value); });
