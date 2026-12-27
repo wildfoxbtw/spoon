@@ -47,14 +47,23 @@ export function dayKcal(slots, cooks, goal = 0, scale = 1) {
   }));
 }
 
-/** У скільки разів змінити дорослу порцію, щоб тиждень у середньому відповідав цілі (0,75–1,5). */
+/** У скільки разів змінити дорослу порцію, щоб тиждень у середньому відповідав цілі (0,75–2). */
 function kcalScale(slots, cooks, goal) {
   if (!goal) return 1;
   const days = Object.values(dayKcal(slots, cooks, goal)), sum = k => days.reduce((s, d) => s + d[k], 0);
-  return Math.round(Math.min(1.5, Math.max(.75, sum('target') / sum('kcal'))) * 20) / 20;
+  return Math.round(Math.min(2, Math.max(.75, sum('target') / sum('kcal'))) * 20) / 20;
 }
 /** Порції на приготування з урахуванням дорослої порції; дитячі не змінюються. */
 const scaled = (a, por, f) => por * (a.adults * f + a.kids * KID) / portions(a);
+
+const scaleFor = (a, slots, cooks) => a.fit === false ? 1 : kcalScale(slots, cooks, a.kcal);
+
+/** Ті самі страви з порціями під поточну ціль. Повертає нові { cooks, scale }. */
+export function rescale(plan, a) {
+  const base = plan.cooks.map(c => ({ ...c, por: c.por * portions(a) / (a.adults * (plan.scale || 1) + a.kids * KID) }));
+  const scale = scaleFor(a, plan.slots, base);
+  return { cooks: base.map(c => ({ ...c, por: scaled(a, c.por, scale) })), scale };
+}
 
 /** Чи підходить страва під відповіді (жорсткі правила: дієта, алергії, «не їм», техніка). */
 export function fits(r, a) {
@@ -218,7 +227,7 @@ export function build(a, prices, start, seed = 1, stock = {}) {
   const score = ids => {
     let s = 0; const seen = {};
     ids.forEach((r, k) => { s += like[r.id]; seen[r.id] = (seen[r.id] || 0) + 1; if (seen[r.id] > 1) s -= 6 * (seen[r.id] - 1); const m = main(r); if (k && m && m === main(ids[k - 1])) s -= 1; });
-    const cooks = ids.map((r, k) => ({ r: r.id, por: picks[k].por })), f = kcalScale(slots, cooks, a.kcal);
+    const cooks = ids.map((r, k) => ({ r: r.id, por: picks[k].por })), f = scaleFor(a, slots, cooks);
     const { total } = basket(cooks.map(c => ({ ...c, por: scaled(a, c.por, f) })), a.have, prices, stock);
     if (a.kcal) for (const day of Object.values(dayKcal(slots, cooks, a.kcal, f))) s -= Math.abs(day.kcal - day.target) / day.target * 8;
     const over = Math.max(0, total - a.budget);
@@ -235,7 +244,7 @@ export function build(a, prices, start, seed = 1, stock = {}) {
       if (s > bestS) { bestS = s; best = cur; }
     }
   }
-  const cooks = best.map((r, k) => ({ r: r.id, por: picks[k].por, kind: picks[k].kind, lo: picks[k].needLo })), scale = kcalScale(slots, cooks, a.kcal);
+  const cooks = best.map((r, k) => ({ r: r.id, por: picks[k].por, kind: picks[k].kind, lo: picks[k].needLo })), scale = scaleFor(a, slots, cooks);
   return { slots, cooks: cooks.map(c => ({ ...c, por: scaled(a, c.por, scale) })), scale, empty: [] };
 }
 

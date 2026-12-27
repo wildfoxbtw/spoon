@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ING, RECIPES } from '../public/data.js';
-import { dayKcal, measure, carry, trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
+import { rescale, dayKcal, measure, carry, trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
 import { parseSize, pick } from '../scripts/sync-prices.mjs';
 
 // Умовні ціни, лише для тестів
@@ -60,4 +60,12 @@ test('порції під ціль потрапляють і в кошик, бе
   const p = build({ ...a, kcal: 2500 }, prices, 0, 2);
   assert.ok(p.scale > 1.2);
   p.cooks.forEach((c, k) => { const n = p.slots.filter(s => s.k === k).length; assert.ok(Math.abs(c.por - (2 * p.scale + .6) * n) < 1e-6); });
+});
+test('зміна цілі перераховує порції тих самих страв і повертається назад', () => {
+  const a = { ...base, meals: ['breakfast', 'dinner'], budget: 10000 }, p = build(a, prices, 0, 4);
+  const up = rescale(p, { ...a, kcal: 2500 });
+  assert.ok(up.scale > 1.2);
+  assert.deepEqual(up.cooks.map(c => c.r), p.cooks.map(c => c.r));
+  assert.ok(up.cooks.every((c, k) => c.por > p.cooks[k].por));
+  for (const off of [{ ...a, kcal: 0 }, { ...a, kcal: 2500, fit: false }]) { const back = rescale({ ...p, ...up }, off); assert.equal(back.scale, 1); back.cooks.forEach((c, k) => assert.ok(Math.abs(c.por - p.cooks[k].por) < 1e-6)); }
 });
