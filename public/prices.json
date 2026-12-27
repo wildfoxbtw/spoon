@@ -1,7 +1,14 @@
 {
- "updatedAt": "2026-12-27T10:47:56.142Z",
+ "updatedAt": "2026-12-27T20:33:11.443Z",
  "branch": "00000000-0000-0000-0000-000000000000",
  "items": {
+  "onion": {
+   "title": "Цибуля ріпчаста жовта",
+   "price": 31.99,
+   "size": 1000,
+   "weighed": true,
+   "slug": "tsybulia-ripchasta-zhovta-32573"
+  },
   "carrot": {
    "title": "Морква",
    "price": 28.99,
@@ -16,19 +23,19 @@
    "weighed": true,
    "slug": "buriak-32570"
   },
+  "tomato": {
+   "title": "Томат",
+   "price": 169,
+   "size": 1000,
+   "weighed": true,
+   "slug": "tomat-32589"
+  },
   "potato": {
    "title": "Картопля домашня біла",
    "price": 27.99,
    "size": 1000,
    "weighed": true,
    "slug": "kartoplia-domashnia-bila-556351"
-  },
-  "onion": {
-   "title": "Цибуля Марс",
-   "price": 29.99,
-   "size": 1000,
-   "weighed": true,
-   "slug": "tsybulia-mars-166611"
   },
   "cabbage": {
    "title": "Капуста білоголова",
@@ -44,12 +51,12 @@
    "weighed": true,
    "slug": "ogirok-dovgoplidnyi-1067816"
   },
-  "tomato": {
-   "title": "Томат",
-   "price": 169,
+  "zucchini": {
+   "title": "Цукіні",
+   "price": 164.9,
    "size": 1000,
    "weighed": true,
-   "slug": "tomat-32589"
+   "slug": "tsukini-51601"
   },
   "pepper": {
    "title": "Перець червоний",
@@ -57,13 +64,6 @@
    "size": 1000,
    "weighed": true,
    "slug": "perets-chervonyi-32887"
-  },
-  "zucchini": {
-   "title": "Цукіні",
-   "price": 164.9,
-   "size": 1000,
-   "weighed": true,
-   "slug": "tsukini-51601"
   },
   "eggplant": {
    "title": "Баклажан",
@@ -79,12 +79,12 @@
    "weighed": true,
    "slug": "gryby-pecherytsi-32571"
   },
-  "pumpkin": {
-   "title": "Гарбуз Славута мармуровий",
-   "price": 19.99,
+  "garlic": {
+   "title": "Часник",
+   "price": 158.24,
    "size": 1000,
    "weighed": true,
-   "slug": "garbuz-slavuta-marmurovyi-970035"
+   "slug": "chasnyk-32595"
   },
   "broccoli": {
    "title": "Капуста броколі «Премія»® заморожена",
@@ -93,12 +93,19 @@
    "weighed": false,
    "slug": "kapusta-brokoli-premiia-zamorozhena-378704"
   },
-  "garlic": {
-   "title": "Часник",
-   "price": 158.24,
+  "greens": {
+   "title": "Кріп Зелена Країна пучок",
+   "price": 47.2,
+   "size": 70,
+   "weighed": false,
+   "slug": "krip-zelena-kraina-puchok-921589"
+  },
+  "pumpkin": {
+   "title": "Гарбуз Славута мармуровий",
+   "price": 19.99,
    "size": 1000,
    "weighed": true,
-   "slug": "chasnyk-32595"
+   "slug": "garbuz-slavuta-marmurovyi-970035"
   },
   "greenonion": {
    "title": "Цибуля Зелена Країна зелена пучок",
@@ -107,19 +114,20 @@
    "weighed": false,
    "slug": "tsybulia-zelena-kraina-zelena-puchok-921588"
   },
-  "greens": {
-   "title": "Кріп Зелена Країна пучок",
-   "price": 47.2,
-   "size": 70,
-   "weighed": false,
-   "slug": "krip-zelena-kraina-puchok-921589"
-  },
   "lemon": {
    "title": "Лимон",
    "price": 76.25,
    "size": 1000,
    "weighed": true,
    "slug": "lymon-32550"
+  },
+  "avocado": {
+   "title": "Авокадо Хасс стиглий",
+   "price": 39.99,
+   "size": 180,
+   "weighed": false,
+   "pieces": 1,
+   "slug": "avokado-khass-styglyi-838137"
   },
   "apple": {
    "title": "Яблуко Гала",
@@ -135,14 +143,6 @@
    "weighed": true,
    "slug": "kapusta-pekinska-32586"
   },
-  "avocado": {
-   "title": "Авокадо Хасс стиглий",
-   "price": 39.99,
-   "size": 180,
-   "weighed": false,
-   "pieces": 1,
-   "slug": "avokado-khass-styglyi-838137"
-  },
   "banana": {
    "title": "Банан",
    "price": 87.35,
@@ -157,19 +157,19 @@
    "weighed": true,
    "slug": "kuriache-file-461800"
   },
-  "turkeymince": {
-   "title": "Індичий фарш",
-   "price": 259,
-   "size": 1000,
-   "weighed": true,
-   "slug": "indychyi-farsh-80336"
-  },
   "thigh": {
    "title": "Стегно куряче Епікур охолоджене, малий лоток",
    "price": 174,
    "size": 1000,
    "weighed": true,
    "slug": "stegno-kuriache-epikur-okholodzhene-malyi-lotok-750299"
+  },
+  "bacon": {
+   "title": "Свинячий бекон нарізаний охолоджений",
+   "price": 324,
+   "size": 1000,
+   "weighed": true,
+   "slug": "svyniachyi-bekon-narizanyi-okholodzhenyi-1019927"
   },
   "mince": {
    "title": "Фарш свинячий",
@@ -185,19 +185,19 @@
    "weighed": true,
    "slug": "svyniachyi-okist-bez-kistky-12607"
   },
+  "turkeymince": {
+   "title": "Індичий фарш",
+   "price": 259,
+   "size": 1000,
+   "weighed": true,
+   "slug": "indychyi-farsh-80336"
+  },
   "beef": {
    "title": "Телячий гуляш охолоджений",
    "price": 389,
    "size": 1000,
    "weighed": true,
    "slug": "teliachyi-guliash-okholodzhenyi-33796"
-  },
-  "hake": {
-   "title": "Хек північноамериканський свіжоморожений",
-   "price": 179,
-   "size": 1000,
-   "weighed": true,
-   "slug": "khek-pivnichnoamerykanskyi-svizhomorozhenyi-524086"
   },
   "sausage": {
    "title": "Ковбаски Глобино Фермерські для гриля смажені охолоджені г/у",
@@ -206,12 +206,12 @@
    "weighed": false,
    "slug": "kovbasky-globyno-fermerski-dlia-grylia-smazheni-okholodzheni-g-u-989338"
   },
-  "salmon": {
-   "title": "Форель, філе охолоджене",
-   "price": 1399,
+  "hake": {
+   "title": "Хек північноамериканський свіжоморожений",
+   "price": 179,
    "size": 1000,
    "weighed": true,
-   "slug": "forel-file-okholodzhene-725821"
+   "slug": "khek-pivnichnoamerykanskyi-svizhomorozhenyi-524086"
   },
   "mackerel": {
    "title": "Скумбрія тихоокеанська с/м",
@@ -220,12 +220,12 @@
    "weighed": true,
    "slug": "skumbriia-tykhookeanska-s-m-1013494"
   },
-  "egg": {
-   "title": "Яйця курячі Ситий двір С2",
-   "price": 49.99,
-   "size": 10,
-   "weighed": false,
-   "slug": "yaitsia-kuriachi-sytyi-dvir-s2-1033507"
+  "salmon": {
+   "title": "Форель, філе охолоджене",
+   "price": 1399,
+   "size": 1000,
+   "weighed": true,
+   "slug": "forel-file-okholodzhene-725821"
   },
   "shrimp": {
    "title": "Креветка варена 40/60",
@@ -233,6 +233,20 @@
    "size": 300,
    "weighed": false,
    "slug": "krevetka-varena-40-60-1017797"
+  },
+  "egg": {
+   "title": "Яйця курячі Ситий двір С2",
+   "price": 49.99,
+   "size": 10,
+   "weighed": false,
+   "slug": "yaitsia-kuriachi-sytyi-dvir-s2-1033507"
+  },
+  "yogurt": {
+   "title": "Йогурт «Молокія» білий густий 1,6%, стакан",
+   "price": 39.99,
+   "size": 300,
+   "weighed": false,
+   "slug": "yogurt-molokiia-bilyi-gustyi-1-6-stakan-839328"
   },
   "milk": {
    "title": "Молоко «Галичина» «Із чистих Карпат» 1%",
@@ -255,13 +269,6 @@
    "weighed": true,
    "slug": "syr-shostka-avtorskyi-napivtverdyi-30-1038002"
   },
-  "yogurt": {
-   "title": "Йогурт «Молокія» білий густий 1,6%, стакан",
-   "price": 39.99,
-   "size": 300,
-   "weighed": false,
-   "slug": "yogurt-molokiia-bilyi-gustyi-1-6-stakan-839328"
-  },
   "cottage": {
    "title": "Сир кисломолочний «Премія»® 5% т/б",
    "price": 59.99,
@@ -275,6 +282,13 @@
    "size": 180,
    "weighed": false,
    "slug": "syr-ferma-brynza-rozsilnyi-35-950420"
+  },
+  "butter": {
+   "title": "Масло солодковершкове «Яготинське» екстра 82,5%",
+   "price": 69.99,
+   "size": 180,
+   "weighed": false,
+   "slug": "maslo-solodkovershkove-yagotynske-ekstra-82-5-874616"
   },
   "cream": {
    "title": "Вершки «Галичина» ультрапастеризовані 10%",
@@ -290,12 +304,12 @@
    "weighed": false,
    "slug": "krupa-grechana-sytyi-dvir-iadrytsia-961183"
   },
-  "butter": {
-   "title": "Масло солодковершкове «Яготинське» екстра 82,5%",
-   "price": 69.99,
-   "size": 180,
+  "parmesan": {
+   "title": "Сир Dalla Bona Grana Padano з коров'ячого молока брусок 32%",
+   "price": 259,
+   "size": 200,
    "weighed": false,
-   "slug": "maslo-solodkovershkove-yagotynske-ekstra-82-5-874616"
+   "slug": "syr-dalla-bona-grana-padano-kor-mol-brusok-32-1045253"
   },
   "rice": {
    "title": "Рис круглий Ситий двір шліфований",
@@ -311,6 +325,13 @@
    "weighed": false,
    "slug": "krupa-sytyi-dvir-bulgur-pshenychna-1-890373"
   },
+  "pasta": {
+   "title": "Вироби макаронні La Pasta перо",
+   "price": 39.99,
+   "size": 400,
+   "weighed": false,
+   "slug": "vyroby-makaronni-la-pasta-pero-483553"
+  },
   "noodles": {
    "title": "Локшина Blue Elephant рисова Phad Thai",
    "price": 99,
@@ -318,19 +339,12 @@
    "weighed": false,
    "slug": "lokshyna-blue-elephant-rysova-phad-thai-980318"
   },
-  "oats": {
-   "title": "Пластівці Doctor Benner Вівсяні цільнозернові",
-   "price": 63.99,
-   "size": 700,
+  "flour": {
+   "title": "Борошно «Повна Чаша»® пшеничне в/ґ",
+   "price": 21.29,
+   "size": 1000,
    "weighed": false,
-   "slug": "plastivtsi-doctor-benner-vivsiani-tsilnozernovi-1039310"
-  },
-  "pasta": {
-   "title": "Вироби макаронні La Pasta перо",
-   "price": 39.99,
-   "size": 400,
-   "weighed": false,
-   "slug": "vyroby-makaronni-la-pasta-pero-483553"
+   "slug": "boroshno-povna-chasha-pshenychne-v-g-365571"
   },
   "lentil": {
    "title": "Сочевичний мікс «Сто пудів» «Червона та жовта»",
@@ -339,19 +353,12 @@
    "weighed": false,
    "slug": "sochevychnyi-miks-sto-pudiv-chervona-ta-zhovta-817029"
   },
-  "lavash": {
-   "title": "Лаваш «Слойка» 3 листи",
-   "price": 24.99,
-   "size": 300,
+  "oats": {
+   "title": "Пластівці Doctor Benner Вівсяні цільнозернові",
+   "price": 63.99,
+   "size": 700,
    "weighed": false,
-   "slug": "lavash-sloika-3-lysty-731387"
-  },
-  "flour": {
-   "title": "Борошно «Повна Чаша»® пшеничне в/ґ",
-   "price": 21.29,
-   "size": 1000,
-   "weighed": false,
-   "slug": "boroshno-povna-chasha-pshenychne-v-g-365571"
+   "slug": "plastivtsi-doctor-benner-vivsiani-tsilnozernovi-1039310"
   },
   "bread": {
    "title": "Хліб Ситий двір Пшеничний нарізаний",
@@ -367,6 +374,13 @@
    "weighed": false,
    "slug": "tomaty-povna-chasha-rizani-ochyshcheni-pasteryzovani-1024341"
   },
+  "lavash": {
+   "title": "Лаваш «Слойка» 3 листи",
+   "price": 24.99,
+   "size": 300,
+   "weighed": false,
+   "slug": "lavash-sloika-3-lysty-731387"
+  },
   "tomatopaste": {
    "title": "Паста томатна Верес 25% д/п",
    "price": 30.99,
@@ -374,19 +388,19 @@
    "weighed": false,
    "slug": "pasta-tomatna-veres-25-d-p-1006826"
   },
-  "chickpea": {
-   "title": "Нут «Верес»",
-   "price": 85.49,
-   "size": 400,
-   "weighed": false,
-   "slug": "nut-veres-798021"
-  },
   "beans": {
    "title": "Квасоля Santolino біла консервована",
    "price": 41.99,
    "size": 400,
    "weighed": false,
    "slug": "kvasolia-santolino-bila-konservovana-1058399"
+  },
+  "chickpea": {
+   "title": "Нут «Верес»",
+   "price": 85.49,
+   "size": 400,
+   "weighed": false,
+   "slug": "nut-veres-798021"
   },
   "corn": {
    "title": "Кукурудза Heinz цукрова",
@@ -409,13 +423,6 @@
    "weighed": false,
    "slug": "ogirky-premiia-marynovani-pasteryzovani-302975"
   },
-  "honey": {
-   "title": "Мед Beehive соняшниковий",
-   "price": 119,
-   "size": 400,
-   "weighed": false,
-   "slug": "med-beehive-soniashnykovyi-748432"
-  },
   "soy": {
    "title": "Соус соєвий Bonsai класичний",
    "price": 29.99,
@@ -423,12 +430,12 @@
    "weighed": false,
    "slug": "sous-soievyi-bonsai-klasychnyi-761328"
   },
-  "tahini": {
-   "title": "Тахіні Achva органічна",
-   "price": 254,
-   "size": 500,
+  "honey": {
+   "title": "Мед Beehive соняшниковий",
+   "price": 119,
+   "size": 400,
    "weighed": false,
-   "slug": "takhini-achva-organichna-733356"
+   "slug": "med-beehive-soniashnykovyi-748432"
   },
   "mustard": {
    "title": "Гірчиця «Премія»® Міцна",
@@ -437,19 +444,26 @@
    "weighed": false,
    "slug": "girchytsia-premiia-mitsna-1033849"
   },
-  "varenyky": {
-   "title": "Вареники Три ведмеді з картоплею та вершками",
-   "price": 104,
-   "size": 800,
+  "tahini": {
+   "title": "Тахіні Achva органічна",
+   "price": 254,
+   "size": 500,
    "weighed": false,
-   "slug": "varenyky-try-vedmedi-z-kartopleiu-ta-vershkamy-974968"
+   "slug": "takhini-achva-organichna-733356"
   },
-  "tofu": {
-   "title": "Тофу Well Well натуральний",
-   "price": 119,
-   "size": 200,
+  "pesto": {
+   "title": "Песто Emma Giordani",
+   "price": 109,
+   "size": 140,
    "weighed": false,
-   "slug": "tofu-well-well-naturalnyi-981166"
+   "slug": "pesto-emma-giordani-946845"
+  },
+  "olives": {
+   "title": "Оливки «Премія»® чорні без кісточок",
+   "price": 69.99,
+   "size": 300,
+   "weighed": false,
+   "slug": "olyvky-premiia-chorni-bez-kistochok-1004444"
   },
   "peas": {
    "title": "Горошок зелений «Премія»® консервований",
@@ -457,6 +471,20 @@
    "size": 460,
    "weighed": false,
    "slug": "goroshok-zelenyi-premiia-konservovanyi-836178"
+  },
+  "tofu": {
+   "title": "Тофу Well Well натуральний",
+   "price": 124,
+   "size": 200,
+   "weighed": false,
+   "slug": "tofu-well-well-naturalnyi-981166"
+  },
+  "varenyky": {
+   "title": "Вареники Три ведмеді з картоплею та вершками",
+   "price": 104,
+   "size": 800,
+   "weighed": false,
+   "slug": "varenyky-try-vedmedi-z-kartopleiu-ta-vershkamy-974968"
   },
   "oil": {
    "title": "Олія соняшникова «Оліяр» рафінована",
@@ -486,19 +514,19 @@
    "weighed": false,
    "slug": "sil-povna-chasha-kukhonna-kharchova-1005233"
   },
-  "paprika": {
-   "title": "Паприка Kotanyi червоний солодкий перець",
-   "price": 59.99,
-   "size": 35,
-   "weighed": false,
-   "slug": "papryka-kotanyi-chervonyi-solodkyi-perets-395529"
-  },
   "curry": {
    "title": "Приправа «Каррі» «Премія»®",
    "price": 32.99,
    "size": 20,
    "weighed": false,
    "slug": "pryprava-karri-premiia-320504"
+  },
+  "paprika": {
+   "title": "Паприка Kotanyi червоний солодкий перець",
+   "price": 59.99,
+   "size": 35,
+   "weighed": false,
+   "slug": "papryka-kotanyi-chervonyi-solodkyi-perets-395529"
   },
   "chili": {
    "title": "Перець чилі",
