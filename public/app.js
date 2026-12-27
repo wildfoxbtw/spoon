@@ -1,5 +1,5 @@
 import { ING, RECIPES, CATS, MOODS, DIETS, ALLERGENS, DISLIKES, GEAR } from './data.js';
-import { byId, build, basket, buy, macros, swaps, portions, fits } from './planner.js';
+import { byId, build, basket, trips, buy, macros, swaps, portions, fits } from './planner.js';
 import { dish, table, kitchen, cart } from './art.js';
 
 // ——— Telegram
@@ -21,7 +21,7 @@ const nativeBack = v('6.1');
 // ——— стан
 const KEY = 'lozhka1', todayIso = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
 const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [] }, plan: null, ticks: [], own: [] });
-const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a } });
+const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a }, ticks: (x.ticks || []).flatMap(t => t.includes('#') ? t : [0, 1, 2, 3, 4, 5, 6].map(d => t + '#' + d)) });
 let S = fresh(), P = { items: {} }, sheet = null, sheetArg = null, msg = '';
 try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = migrate(x); } catch {}
 
@@ -59,6 +59,10 @@ function qty(id, q) {
 }
 const pricedAt = () => P.updatedAt ? new Date(P.updatedAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) : '';
 const bask = () => basket(S.plan.cooks, S.a.have, P.items);
+const shop = (split = S.split || 1) => trips(S.plan.cooks, S.plan.slots, S.a.have, P.items, split);
+const bought = r => r.keys.every(k => S.ticks.includes(k));
+let tripSel = null; // обраний похід; null — перший із незакупленим
+const current = list => tripSel ?? Math.max(0, list.findIndex(t => t.rows.some(r => !bought(r))));
 const cookCost = c => Object.entries(byId[c.r].ing).reduce((s, [i, q]) => { const p = P.items[i]; return s + (p ? p.price * q * c.por / p.size : 0); }, 0);
 
 const IC = { back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', save: 'M6 4h12v16l-6-4-6 4z', swap: 'M4 8h14l-4-4M20 16H6l4 4', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', plan: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', list: 'M3 5h3l2 11h10l2-8H7M9 20h.01M17 20h.01', look: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4', me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-5 4-7 8-7s7 2 8 7' };
@@ -96,7 +100,7 @@ function loadSteps() { const a = S.a; return ['Читаємо відповіді
 function make(show) {
   const start = todayIso(), go = () => {
     const wd = (date(start).getDay() + 6) % 7, p = build(S.a, P.items, wd, Date.now() & 0xffff);
-    S.plan = { start, slots: p.slots, cooks: p.cooks, empty: p.empty }; S.ticks = []; S.done = true; S.tab = 'plan'; save();
+    S.plan = { start, slots: p.slots, cooks: p.cooks, empty: p.empty }; S.ticks = []; tripSel = null; S.done = true; S.tab = 'plan'; save();
   };
   if (!show) { go(); return render(); }
   document.body.className = 'poster';
@@ -116,7 +120,7 @@ const unknownNote = n => n ? `<p class="note">Для ${plural(n, 'продукт
 function planView() {
   const p = S.plan, a = S.a;
   if (!p.cooks.length) return `<main><h1>Меню не склалося</h1><p>Під ваші обмеження не знайшлося страв: ${p.empty.map(m => MEAL[m].toLowerCase()).join(', ')}. Послабте дієту, приберіть щось із «не їм» або додайте техніку.</p><button class="cta" data-act="edit" data-v="diet">Змінити відповіді</button></main>`;
-  const b = bask(), left = a.budget - b.total, need = b.rows.filter(r => !r.own), done = need.filter(r => S.ticks.includes(r.id)).length, over = left < 0;
+  const b = bask(), left = a.budget - b.total, need = shop(1)[0].rows, done = need.filter(bought).length, over = left < 0;
   const past = date(p.start, 7) <= date(todayIso());
   return `<main><section class="hero"><div class="head">${logo}<button class="ghost" style="background:#ffffff24" data-act="again">Інший варіант</button></div><h1>${hello()}</h1><div class="tiles"><button class="tile" data-act="tab" data-v="list"><span class="soft">Покупки</span><b>${done} з ${need.length}</b><div class="bar"><i style="width:${need.length ? done / need.length * 100 : 100}%"></i></div></button><div class="tile"><span class="soft">${over ? 'Понад бюджет' : 'Залишиться'}</span><b>${uah(Math.abs(left))}</b><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, b.total / a.budget * 100)}%"></i></div></div></div><p class="soft">Кошик ${uah(b.total)} з ${uah(a.budget)}${pricedAt() ? ` · ціни Сільпо на ${pricedAt()}` : ''}</p></section>
   ${past ? '<p class="note">Цей тиждень уже минув. <button class="ghost" data-act="again">Скласти новий</button></p>' : ''}${over ? `<p class="note bad">Дешевше під ці відповіді не вийшло. Спробуйте «Інший варіант», замініть страву або збільште бюджет.</p>` : ''}${unknownNote(b.unknown)}
@@ -127,16 +131,24 @@ function planView() {
 const packText = (id, x) => x.unknown ? 'ціну не знайдено' : P.items[id].pieces ? x.packs * P.items[id].pieces + ' шт' : x.packs ? `${x.packs} × ${P.items[id].size >= 1000 ? String(P.items[id].size / 1000).replace('.', ',') + (ING[id].unit === 'ml' ? ' л' : ' кг') : P.items[id].size + { g: ' г', ml: ' мл', pc: ' шт' }[ING[id].unit]}` : `${x.get >= 1000 ? String(x.get / 1000).replace('.', ',') + ' кг' : x.get + ' г'} на вагу`;
 const silpo = (id, name) => P.items[id]?.slug ? 'https://silpo.ua/product/' + encodeURIComponent(P.items[id].slug) : 'https://silpo.ua/search?find=' + encodeURIComponent(name ?? ING[id].find.q);
 const link = (href, text) => `<a class="go" href="${href}" target="_blank" rel="noopener">${esc(text)} ↗</a>`;
+const dayName = d => { const x = date(S.plan.start, d); return `${WD[(x.getDay() + 6) % 7]} ${x.getDate()}`; };
+const span = days => days.length === 1 ? dayName(days[0]) : `${dayName(days[0])} – ${dayName(days.at(-1))}`;
 function listView() {
   if (!S.plan?.cooks.length) return planView();
-  const b = bask(), rest = b.rows.filter(r => !r.own && !S.ticks.includes(r.id)).reduce((s, r) => s + r.cost, 0);
-  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<div class="buy"><button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${S.ticks.includes(r.id)}"><em>${g.emoji}</em><span class="t">${g.name}<small>треба ${qty(r.id, r.need)}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>${link(silpo(r.id), p ? p.title : 'Знайти в Сільпо')}</div>`; };
+  const split = S.split || 1, list = shop(), at = current(list), trip = list[at];
+  const b = bask(), total = list.reduce((s, t) => s + t.total, 0), rest = list.flatMap(t => t.rows).filter(r => !bought(r)).reduce((s, r) => s + r.cost, 0);
+  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<div class="buy"><button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${bought(r)}"><em>${g.emoji}</em><span class="t">${g.name}<small>треба ${qty(r.id, r.need)}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>${link(silpo(r.id), p ? p.title : 'Знайти в Сільпо')}</div>`; };
   const own = b.rows.filter(r => r.own);
-  return `<main><h1>Список покупок</h1><div class="head"><div><p class="soft">Разом</p><p class="num" style="font-size:28px;font-weight:800">${uah(b.total)}</p></div><div style="text-align:end"><p class="soft">Ще купити</p><p class="num" style="font-size:20px">${uah(rest)}</p></div></div>
+  const cooking = S.plan.cooks.flatMap((c, k) => trip.days.includes(Math.min(...S.plan.slots.filter(s => s.k === k).map(s => s.day))) ? [byId[c.r].name] : []);
+  const picker = `<section class="stack"><h2>Купувати</h2><div class="chips">${[[1, 'Усе одразу'], [2, '2 походи'], [3, '3 походи'], [7, 'Щодня']].map(([n, t]) => chip('split', n, split === n, t)).join('')}</div>
+  ${split === 1 ? '' : `<div class="scroll">${list.map((t, i) => `<button class="chip trip" data-act="trip" data-v="${i}" aria-pressed="${i === at}"><b>${span(t.days)}</b><small>${!t.rows.length ? 'нічого не треба' : t.rows.every(bought) ? 'куплено ✓' : uah(t.total)}</small></button>`).join('')}</div>
+  <p class="note">${trip.rows.length ? `Для страв: ${cooking.join(', ')}.` : 'На ці дні нічого купувати не треба: вистачає того, що вже є.'}${split === 7 || at ? ' Залишки з відкритих упаковок враховано.' : ''}</p>`}</section>`;
+  return `<main><h1>Список покупок</h1><div class="head"><div><p class="soft">Разом</p><p class="num" style="font-size:28px;font-weight:800">${uah(total)}</p></div><div style="text-align:end"><p class="soft">Ще купити</p><p class="num" style="font-size:20px">${uah(rest)}</p></div></div>
+  ${picker}
   <div class="grid2"><button class="ghost" data-act="copy">Скопіювати</button><button class="ghost" data-act="share">Поділитися</button></div>${unknownNote(b.unknown)}
   <form id="addform" class="head"><input class="field" id="add" maxlength="60" placeholder="Додати своє" aria-label="Додати свій товар"><button class="ghost">Додати</button></form>
   ${S.own.length ? `<section><h2>${CATS.own}</h2>${S.own.map((o, i) => `<div class="buy"><div class="item" style="grid-template-columns:minmax(0,1fr) 44px 44px" ><button class="t" style="min-height:44px" data-act="owntick" data-v="${i}"><span style="${o.d ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(o.n)}</span></button><button class="icon" data-act="owntick" data-v="${i}" aria-label="Куплено" aria-pressed="${!!o.d}">${o.d ? '✓' : '○'}</button><button class="icon" data-act="owndel" data-v="${i}" aria-label="Прибрати">${ic('x')}</button></div>${link(silpo(null, o.n), 'Знайти в Сільпо')}</div>`).join('')}</section>` : ''}
-  ${Object.entries(CATS).map(([c, t]) => { const rs = b.rows.filter(r => !r.own && ING[r.id].cat === c); return rs.length ? `<section><h2>${t}</h2>${rs.map(row).join('')}</section>` : ''; }).join('')}
+  ${Object.entries(CATS).map(([c, t]) => { const rs = trip.rows.filter(r => ING[r.id].cat === c); return rs.length ? `<section><h2>${t}</h2>${rs.map(row).join('')}</section>` : ''; }).join('')}
   ${own.length ? `<section><h2>Уже є вдома</h2><p class="soft">Торкніться, якщо все ж треба купити.</p>${own.map(r => `<button class="item" data-act="unown" data-v="${r.id}" aria-pressed="true"><em>${ING[r.id].emoji}</em><span>${ING[r.id].name}<small>треба ${qty(r.id, r.need)}</small></span><span></span><i>✓</i></button>`).join('')}</section>` : ''}
   <p class="soft">Ціни${pricedAt() ? ` на ${pricedAt()}` : ''} з сайту Сільпо. У вашому магазині вони можуть відрізнятися. Застосунок не пов’язаний із Сільпо.</p></main>${tabs()}`;
 }
@@ -170,11 +182,12 @@ function swapSheet() {
 const app = document.getElementById('app'); let lastView = '', editing = false;
 function render() {
   const id = S.done && !editing ? S.tab : S.step ? 'q' + S.step : 'hi', key = id + (sheet || '') + (sheetArg ?? ''), y = scrollY, sy = app.querySelector('.sheet')?.scrollTop, same = key === lastView, find = document.getElementById('find')?.value, focus = document.activeElement?.dataset;
+  const xs = [...app.querySelectorAll('.scroll')].map(e => e.scrollLeft);
   const f = same && focus?.act ? `[data-act="${focus.act}"][data-v="${focus.v ?? ''}"]` : '';
   document.body.className = id === 'hi' ? 'poster' : '';
   app.innerHTML = (id === 'hi' ? welcome() : id[0] === 'q' ? quiz() : { plan: planView, list: listView, look: lookView, me: meView }[id]()) + (sheet === 'swap' ? swapSheet() : sheet ? recipeSheet() : '') + (msg ? `<div class="toast" role="status">${msg}</div>` : '');
   document.body.style.overflow = sheet ? 'hidden' : '';
-  if (same) { const s = app.querySelector('.sheet'); if (s) s.scrollTop = sy; const i = document.getElementById('find'); if (i && find) { i.value = find; filter(find); } if (f) app.querySelector(f)?.focus({ preventScroll: true }); }
+  if (same) { app.querySelectorAll('.scroll').forEach((e, i) => e.scrollLeft = xs[i] || 0); const s = app.querySelector('.sheet'); if (s) s.scrollTop = sy; const i = document.getElementById('find'); if (i && find) { i.value = find; filter(find); } if (f) app.querySelector(f)?.focus({ preventScroll: true }); }
   else if (!sheet && !lastView.startsWith(id + 'meal') && !lastView.startsWith(id + 'recipe')) scrollTo(0, 0); else scrollTo(0, y);
   lastView = key;
   if (nativeBack) (id === 'hi' || (S.done && !sheet && !editing && S.tab === 'plan')) ? tg.BackButton.hide() : tg.BackButton.show();
@@ -188,7 +201,7 @@ function back() {
   save(); render();
 }
 const flip = (l, x) => l.includes(x) ? l.filter(y => y !== x) : [...l, x];
-const listText = (links) => { const b = bask(), out = ['🛒 Список покупок']; for (const [c, t] of Object.entries(CATS)) { const rs = b.rows.filter(r => !r.own && ING[r.id].cat === c && !S.ticks.includes(r.id)); if (rs.length) out.push('', t, ...rs.map(r => `• ${ING[r.id].name}: ${packText(r.id, r)}${r.unknown ? `, ${qty(r.id, r.need)}` : `, ${uah(r.cost)}`}${links ? `\n  ${P.items[r.id]?.title ?? ''} ${silpo(r.id)}` : ''}`)); } const own = S.own.filter(o => !o.d); if (own.length) out.push('', CATS.own, ...own.map(o => '• ' + o.n)); out.push('', `Разом ≈ ${uah(b.rows.filter(r => !r.own && !S.ticks.includes(r.id)).reduce((s, r) => s + r.cost, 0))}`); return out.join('\n'); };
+const listText = (links) => { const list = shop(), trip = list[current(list)], left = trip.rows.filter(r => !bought(r)), out = [`🛒 Список покупок${(S.split || 1) > 1 ? ': ' + span(trip.days) : ''}`]; for (const [c, t] of Object.entries(CATS)) { const rs = left.filter(r => ING[r.id].cat === c); if (rs.length) out.push('', t, ...rs.map(r => `• ${ING[r.id].name}: ${packText(r.id, r)}${r.unknown ? `, ${qty(r.id, r.need)}` : `, ${uah(r.cost)}`}${links ? `\n  ${P.items[r.id]?.title ?? ''} ${silpo(r.id)}` : ''}`)); } const own = S.own.filter(o => !o.d); if (own.length) out.push('', CATS.own, ...own.map(o => '• ' + o.n)); out.push('', `Разом ≈ ${uah(left.reduce((s, r) => s + r.cost, 0))}`); return out.join('\n'); };
 const copy = t => navigator.clipboard.writeText(t).then(() => toast('Скопійовано'), () => toast('Не вдалося скопіювати'));
 const share = t => inTg ? tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(location.origin + location.pathname) + '&text=' + encodeURIComponent(t)) : navigator.share ? navigator.share({ text: t }).catch(e => e.name !== 'AbortError' && copy(t)) : copy(t);
 
@@ -201,9 +214,10 @@ const ACT = {
   diets(x) { S.a.diets = x === 'all' ? ['all'] : flip(S.a.diets.filter(d => d !== 'all'), x); if (!S.a.diets.length) S.a.diets = ['all']; },
   allergies(x) { S.a.allergies = x ? flip(S.a.allergies, x) : []; },
   meal(k) { sheet = 'meal'; sheetArg = k; }, recipe(id) { sheet = 'recipe'; sheetArg = id; }, swap() { sheet = 'swap'; },
-  doswap(id) { S.plan.cooks[+sheetArg].r = id; S.ticks = S.ticks.filter(i => bask().rows.some(r => r.id === i)); sheet = sheetArg = null; toast('Страву замінено, список оновлено'); },
+  doswap(id) { S.plan.cooks[+sheetArg].r = id; S.ticks = S.ticks.filter(k => shop(1)[0].rows.some(r => r.keys.includes(k))); sheet = sheetArg = null; toast('Страву замінено, список оновлено'); },
   saver(id) { S.a.saved = flip(S.a.saved, id); }, sharer(id) { const r = byId[id]; share(`${r.name}\n\n${Object.entries(r.ing).map(([i, q]) => `• ${ING[i].name}: ${qty(i, q)}`).join('\n')}\n\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`); return false; },
-  tick(x) { S.ticks = flip(S.ticks, x); }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
+  tick(x) { const list = shop(), at = current(list), r = list[at].rows.find(y => y.id === x), was = bought(r); tripSel = at; S.ticks = S.ticks.filter(k => !r.keys.includes(k)); if (!was) S.ticks.push(...r.keys); },
+  split(n) { S.split = +n; tripSel = null; }, trip(i) { tripSel = +i; }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
   copy() { copy(listText(true)); return false; }, share() { share(listText()); return false; },
   lookf(k) { lookF = k; }, edit(id) { S.step = STEPS.findIndex(s => s.id === id) + 1; editing = true; },
   reset() { const saved = S.a.saved; S = fresh(); S.a.saved = saved; },

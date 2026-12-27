@@ -38,6 +38,7 @@ main{flex:1;padding:16px 16px 116px;display:flex;flex-direction:column;gap:18px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.days .opt{padding:8px 0 24px;min-height:70px;border-radius:14px}.days .opt[aria-pressed=true]::after{top:auto;bottom:6px;right:calc(50% - 10px)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1.5px solid var(--line);border-radius:99px;min-height:44px;padding:6px 14px;background:var(--card);font-size:15px}
 .scroll{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}.scroll .chip{flex:none}
+.chip.trip{display:grid;line-height:1.25;text-align:center;border-radius:16px;min-height:56px}.chip.trip small{color:var(--soft);font-size:13px}
 .field{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:16px;padding:8px 16px;background:var(--card);font-size:16px}
 .budget{margin:auto 0;text-align:center;display:grid;gap:22px}.budget .num{font-size:clamp(44px,15vw,68px);font-weight:800;color:var(--act);white-space:nowrap}
 input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0}

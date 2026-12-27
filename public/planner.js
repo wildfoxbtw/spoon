@@ -66,6 +66,36 @@ export function basket(cooks, have, prices) {
   return { rows, total, unknown };
 }
 
+/** На скільки походів у магазин ділимо тиждень: дні 0..6 від початку плану. */
+export const SPLITS = { 1: [[0, 1, 2, 3, 4, 5, 6]], 2: [[0, 1, 2, 3], [4, 5, 6]], 3: [[0, 1, 2], [3, 4], [5, 6]], 7: [[0], [1], [2], [3], [4], [5], [6]] };
+
+/**
+ * Список покупок по походах. Продукт купуємо перед днем, коли з нього вперше готують;
+ * залишок упаковки переходить на наступні дні. keys — «продукт#день» усіх днів, які покриває рядок.
+ */
+export function trips(cooks, slots, have, prices, split = 1) {
+  const day = cooks.map((_, k) => Math.min(...slots.filter(s => s.k === k).map(s => s.day))); // день приготування
+  const stock = {}, last = {};
+  return SPLITS[split].map(days => {
+    const need = {}, on = {};
+    cooks.forEach((c, k) => {
+      if (!days.includes(day[k])) return;
+      for (const [i, q] of Object.entries(byId[c.r].ing)) { if (have.includes(i)) continue; need[i] = (need[i] || 0) + q * c.por; (on[i] ||= new Set()).add(day[k]); }
+    });
+    const rows = [];
+    for (const i in need) {
+      const keys = [...on[i]].map(d => `${i}#${d}`);
+      if (last[i] && need[i] <= stock[i] + 1e-6) { // вистачає залишку з попередньої покупки
+        stock[i] -= need[i]; last[i].need += need[i]; last[i].keys.push(...keys); continue;
+      }
+      const b = buy(i, need[i] - (stock[i] || 0), prices[i]), row = { id: i, ...b, need: need[i], keys };
+      if (!b.unknown) { stock[i] = Math.max(0, (stock[i] || 0) + b.get - need[i]); last[i] = row; }
+      rows.push(row);
+    }
+    return { days, rows };
+  }).map(t => ({ ...t, total: t.rows.reduce((s, r) => s + r.cost, 0) }));
+}
+
 function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** Скелет тижня: які страви обирати, а де — залишки. Дні 0..6 від сьогодні; wd(d) — день тижня, пн = 0. */
