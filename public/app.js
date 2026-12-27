@@ -1,5 +1,5 @@
 import { ING, RECIPES, CATS, MOODS, DIETS, ALLERGENS, DISLIKES, GEAR } from './data.js';
-import { byId, build, basket, trips, buy, macros, swaps, portions, fits } from './planner.js';
+import { byId, build, basket, trips, carry, amounts, buy, macros, swaps, portions, fits } from './planner.js';
 import { dish, table, kitchen, cart } from './art.js';
 
 // ——— Telegram
@@ -20,7 +20,7 @@ const nativeBack = v('6.1');
 
 // ——— стан
 const KEY = 'lozhka1', todayIso = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
-const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [] }, plan: null, ticks: [], own: [] });
+const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [], blocked: [] }, plan: null, ticks: [], own: [] });
 const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a }, ticks: (x.ticks || []).flatMap(t => t.includes('#') ? t : [0, 1, 2, 3, 4, 5, 6].map(d => t + '#' + d)) });
 let S = fresh(), P = { items: {} }, sheet = null, sheetArg = null, msg = '';
 try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = migrate(x); } catch {}
@@ -58,8 +58,8 @@ function qty(id, q) {
   return w + '\u00a0' + u[+big] + (pc >= .5 ? ` (≈${String(pc).replace('.', ',')}\u00a0шт)` : '');
 }
 const pricedAt = () => P.updatedAt ? new Date(P.updatedAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) : '';
-const bask = () => basket(S.plan.cooks, S.a.have, P.items);
-const shop = (split = S.split || 1) => trips(S.plan.cooks, S.plan.slots, S.a.have, P.items, split);
+const bask = () => basket(S.plan.cooks, S.a.have, P.items, amounts(S.plan.stock));
+const shop = (split = S.split || 1) => trips(S.plan.cooks, S.plan.slots, S.a.have, P.items, split, amounts(S.plan.stock));
 const bought = r => r.keys.every(k => S.ticks.includes(k));
 let tripSel = null; // обраний похід; null — перший із незакупленим
 const current = list => tripSel ?? Math.max(0, list.findIndex(t => t.rows.some(r => !bought(r))));
@@ -99,8 +99,10 @@ const welcome = () => `<main>${logo}<div class="art">${dish(byId.borsch)}</div><
 function loadSteps() { const a = S.a; return ['Читаємо відповіді', `Рахуємо порції: ${plural(a.adults, 'дорослий', 'дорослих', 'дорослих')}${a.kids ? ` і ${plural(a.kids, 'дитина', 'дитини', 'дітей')}` : ''}`, `Вкладаємося в ${uah(a.budget)}`, 'Складаємо один список покупок']; }
 function make(show) {
   const start = todayIso(), go = () => {
-    const wd = (date(start).getDay() + 6) % 7, p = build(S.a, P.items, wd, Date.now() & 0xffff);
-    S.plan = { start, slots: p.slots, cooks: p.cooks, empty: p.empty }; S.ticks = []; tripSel = null; S.done = true; S.tab = 'plan'; save();
+    const wd = (date(start).getDay() + 6) % 7, now = Math.floor(Date.now() / 864e5);
+    const stock = carry(S.plan, S.ticks, S.a.have, P.items, S.plan ? Math.round((date(start) - date(S.plan.start)) / 864e5) : 0, now);
+    const p = build(S.a, P.items, wd, Date.now() & 0xffff, amounts(stock));
+    S.plan = { start, slots: p.slots, cooks: p.cooks, empty: p.empty, stock }; S.ticks = []; tripSel = null; S.done = true; S.tab = 'plan'; save();
   };
   if (!show) { go(); return render(); }
   document.body.className = 'poster';
@@ -119,7 +121,7 @@ const unknownNote = n => n ? `<p class="note">Для ${plural(n, 'продукт
 
 function planView() {
   const p = S.plan, a = S.a;
-  if (!p.cooks.length) return `<main><h1>Меню не склалося</h1><p>Під ваші обмеження не знайшлося страв: ${p.empty.map(m => MEAL[m].toLowerCase()).join(', ')}. Послабте дієту, приберіть щось із «не їм» або додайте техніку.</p><button class="cta" data-act="edit" data-v="diet">Змінити відповіді</button></main>`;
+  if (!p.cooks.length) return `<main><h1>Меню не склалося</h1><p>Під ваші обмеження не знайшлося страв: ${p.empty.map(m => MEAL[m].toLowerCase()).join(', ')}. Послабте дієту, приберіть щось із «не їм» додайте техніку чи поверніть приховані страви в профілі.</p><button class="cta" data-act="edit" data-v="diet">Змінити відповіді</button></main>`;
   const b = bask(), left = a.budget - b.total, need = shop(1)[0].rows, done = need.filter(bought).length, over = left < 0;
   const past = date(p.start, 7) <= date(todayIso());
   return `<main><section class="hero"><div class="head">${logo}<button class="ghost" style="background:#ffffff24" data-act="again">Інший варіант</button></div><h1>${hello()}</h1><div class="tiles"><button class="tile" data-act="tab" data-v="list"><span class="soft">Покупки</span><b>${done} з ${need.length}</b><div class="bar"><i style="width:${need.length ? done / need.length * 100 : 100}%"></i></div></button><div class="tile"><span class="soft">${over ? 'Понад бюджет' : 'Залишиться'}</span><b>${uah(Math.abs(left))}</b><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, b.total / a.budget * 100)}%"></i></div></div></div><p class="soft">Кошик ${uah(b.total)} з ${uah(a.budget)}${pricedAt() ? ` · ціни Сільпо на ${pricedAt()}` : ''}</p></section>
@@ -137,8 +139,8 @@ function listView() {
   if (!S.plan?.cooks.length) return planView();
   const split = S.split || 1, list = shop(), at = current(list), trip = list[at];
   const b = bask(), total = list.reduce((s, t) => s + t.total, 0), rest = list.flatMap(t => t.rows).filter(r => !bought(r)).reduce((s, r) => s + r.cost, 0);
-  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<div class="buy"><button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${bought(r)}"><em>${g.emoji}</em><span class="t">${g.name}<small>треба ${qty(r.id, r.need)}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>${link(silpo(r.id), p ? p.title : 'Знайти в Сільпо')}</div>`; };
-  const own = b.rows.filter(r => r.own);
+  const row = r => { const g = ING[r.id], p = P.items[r.id]; return `<div class="buy"><button class="item" data-act="tick" data-v="${r.id}" aria-pressed="${bought(r)}"><em>${g.emoji}</em><span class="t">${g.name}<small>треба ${qty(r.id, r.need)}${r.had >= 1 ? ` · є ${qty(r.id, r.had)}` : ''}</small></span><span class="p">${r.unknown ? '—' : uah(r.cost)}<small>${packText(r.id, r)}</small></span><i>✓</i></button>${link(silpo(r.id), p ? p.title : 'Знайти в Сільпо')}</div>`; };
+  const own = b.rows.filter(r => r.own), left = Object.entries(S.plan.stock || {});
   const cooking = S.plan.cooks.flatMap((c, k) => trip.days.includes(Math.min(...S.plan.slots.filter(s => s.k === k).map(s => s.day))) ? [byId[c.r].name] : []);
   const picker = `<section class="stack"><h2>Купувати</h2><div class="chips">${[[1, 'Усе одразу'], [2, '2 походи'], [3, '3 походи'], [7, 'Щодня']].map(([n, t]) => chip('split', n, split === n, t)).join('')}</div>
   ${split === 1 ? '' : `<div class="scroll">${list.map((t, i) => `<button class="chip trip" data-act="trip" data-v="${i}" aria-pressed="${i === at}"><b>${span(t.days)}</b><small>${!t.rows.length ? 'нічого не треба' : t.rows.every(bought) ? 'куплено ✓' : uah(t.total)}</small></button>`).join('')}</div>
@@ -149,6 +151,7 @@ function listView() {
   <form id="addform" class="head"><input class="field" id="add" maxlength="60" placeholder="Додати своє" aria-label="Додати свій товар"><button class="ghost">Додати</button></form>
   ${S.own.length ? `<section><h2>${CATS.own}</h2>${S.own.map((o, i) => `<div class="buy"><div class="item" style="grid-template-columns:minmax(0,1fr) 44px 44px" ><button class="t" style="min-height:44px" data-act="owntick" data-v="${i}"><span style="${o.d ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(o.n)}</span></button><button class="icon" data-act="owntick" data-v="${i}" aria-label="Куплено" aria-pressed="${!!o.d}">${o.d ? '✓' : '○'}</button><button class="icon" data-act="owndel" data-v="${i}" aria-label="Прибрати">${ic('x')}</button></div>${link(silpo(null, o.n), 'Знайти в Сільпо')}</div>`).join('')}</section>` : ''}
   ${Object.entries(CATS).map(([c, t]) => { const rs = trip.rows.filter(r => ING[r.id].cat === c); return rs.length ? `<section><h2>${t}</h2>${rs.map(row).join('')}</section>` : ''; }).join('')}
+  ${left.length ? `<section><h2>Залишки з минулих покупок</h2><p class="soft">Уже враховано в сумі. Якщо чогось немає, приберіть.</p>${left.map(([i, x]) => `<div class="item" style="grid-template-columns:30px minmax(0,1fr) 44px"><em>${ING[i].emoji}</em><span>${ING[i].name}<small>є ${qty(i, x.q)}</small></span><button class="icon" data-act="nostock" data-v="${i}" aria-label="Немає: ${ING[i].name}">${ic('x')}</button></div>`).join('')}</section>` : ''}
   ${own.length ? `<section><h2>Уже є вдома</h2><p class="soft">Торкніться, якщо все ж треба купити.</p>${own.map(r => `<button class="item" data-act="unown" data-v="${r.id}" aria-pressed="true"><em>${ING[r.id].emoji}</em><span>${ING[r.id].name}<small>треба ${qty(r.id, r.need)}</small></span><span></span><i>✓</i></button>`).join('')}</section>` : ''}
   <p class="soft">Ціни${pricedAt() ? ` на ${pricedAt()}` : ''} з сайту Сільпо. У вашому магазині вони можуть відрізнятися. Застосунок не пов’язаний із Сільпо.</p></main>${tabs()}`;
 }
@@ -161,7 +164,7 @@ function lookView() {
 function meView() {
   const a = S.a, n = (l, ks) => ks.map(k => l.find(x => x[0] === k)?.[1]).join(', ');
   const rows = [['who', 'Кого годуємо', `${plural(a.adults, 'дорослий', 'дорослих', 'дорослих')}${a.kids ? ', ' + plural(a.kids, 'дитина', 'дитини', 'дітей') : ''}`], ['meals', 'Що плануємо', a.meals.map(m => ({ prep: 'Готую наперед', ...MEAL })[m]).join(', ')], ['budget', 'Бюджет', uah(a.budget)], ['moods', 'Настрій', n(MOODS, a.moods) || 'будь-який'], ['diet', 'Харчування', n(DIETS, a.diets)], ['dislikes', 'Не їм', n(DISLIKES, a.dislikes) || 'їм усе'], ['allergies', 'Алергії', n(ALLERGENS, a.allergies) || 'немає'], ['have', 'Є вдома', plural(a.have.length, 'продукт', 'продукти', 'продуктів')], ['gear', 'Кухня', a.gear.map(g => GEAR[g]).join(', ')]];
-  return `<main><h1>Ваші відповіді</h1><p class="soft">Змініть будь-яку, і меню складеться заново.</p><div class="stack">${rows.map(([k, t, s]) => `<button class="row" data-act="edit" data-v="${k}"><div><span class="soft">${t}</span><h3>${s}</h3></div><span class="soft">Змінити</span></button>`).join('')}</div><button class="ghost" data-act="reset">Почати спочатку</button></main>${tabs()}`;
+  return `<main><h1>Ваші відповіді</h1><p class="soft">Змініть будь-яку, і меню складеться заново.</p><div class="stack">${rows.map(([k, t, s]) => `<button class="row" data-act="edit" data-v="${k}"><div><span class="soft">${t}</span><h3>${s}</h3></div><span class="soft">Змінити</span></button>`).join('')}</div>${a.blocked.length ? `<section class="stack"><h2>Не пропонувати</h2><p class="soft">Торкніться, щоб повернути страву.</p><div class="chips">${a.blocked.map(id => `<button class="chip" data-act="block" data-v="${id}">${byId[id]?.name} ✕</button>`).join('')}</div></section>` : ''}<button class="ghost" data-act="reset">Почати спочатку</button></main>${tabs()}`;
 }
 
 function recipeSheet() {
@@ -170,9 +173,43 @@ function recipeSheet() {
   const eats = c ? S.plan.slots.filter(s => s.k === k).length : 1, costPer = cookCost({ r: r.id, por: 1 });
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${r.name}"><div><div class="shead">${nativeBack ? '' : `<button class="icon" data-act="back" aria-label="Закрити">${ic('x')}</button>`}${dish(r)}</div><h1>${r.name}</h1><p class="soft">${r.time} хв · ≈${uah(costPer)} за порцію${eats > 1 ? ' · готуємо одразу на два рази' : ''}</p>
   <div class="acts" ${c ? '' : 'style="grid-template-columns:1fr 1fr"'}><button data-act="saver" data-v="${r.id}" aria-pressed="${saved}">${ic('save')}${saved ? 'Збережено' : 'Зберегти'}</button>${c ? `<button data-act="swap" data-v="${k}">${ic('swap')}Замінити</button>` : ''}<button data-act="sharer" data-v="${r.id}">${ic('share')}Поділитися</button></div>
+  <button class="cta" data-act="cook">Почати готувати</button>
   <section class="macro"><svg viewBox="0 0 120 120" role="img" aria-label="${Math.round(m.kcal)} ккал">${parts.map(([, g, kc, col]) => { const f = g * kc / sum * 100, o = off; off += f; return `<circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${Math.max(0, f - 1.2)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`; }).join('')}<text x="60" y="62" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="23" fill="currentColor">${Math.round(m.kcal)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">ккал</text></svg><div>${parts.map(([t, g, , col]) => `<div class="kv" style="padding:6px 0"><span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};margin-inline-end:8px"></span>${t}</span><b>${Math.round(g)} г</b></div>`).join('')}<p class="soft" style="margin-top:6px">на дорослу порцію, орієнтовно</p></div></section>
   <section><div class="head"><h2>Інгредієнти</h2><span class="soft">${c ? `на ${plural(eats * (S.a.adults + S.a.kids), 'порцію', 'порції', 'порцій')}` : 'на 1 порцію'}</span></div>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</section>
-  <section class="stack"><h2>Приготування</h2><ol>${r.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol></section></div></div>`;
+  <section class="stack"><h2>Приготування</h2><ol>${r.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol></section>
+  <button class="ghost" data-act="block" data-v="${r.id}">${S.a.blocked.includes(r.id) ? 'Пропонувати цю страву знову' : 'Не пропонувати цю страву'}</button></div></div>`;
+}
+// ——— режим готування
+let cookStep = 0, cookFrom = 'recipe', timers = [], audio = null, wake = null;
+const cooking = () => { const c = cookFrom === 'meal' ? S.plan.cooks[+sheetArg] : null; return { r: byId[c ? c.r : sheetArg], por: c ? c.por : 1 }; };
+/** «Варіть 15–20 хвилин» → 900 с (беремо нижню межу, щоб не пересмажити). */
+function stepSeconds(text) {
+  const m = text.match(/(\d+)(?:\s*[–-]\s*\d+)?\s*(хвилин|секунд)[уиі]?(?!\s*менше)/);
+  return m && !/менше/.test(text.slice(m.index, m.index + 30)) ? +m[1] * (m[2] === 'хвилин' ? 60 : 1) : 0;
+}
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const secondsLeft = t => Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+function beep() {
+  if (!audio) return;
+  for (const at of [0, .35, .7]) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g).connect(audio.destination); o.start(audio.currentTime + at); o.stop(audio.currentTime + at + .22); }
+}
+setInterval(() => {
+  for (const t of timers) {
+    if (!t.done && !secondsLeft(t)) { t.done = true; beep(); v('6.1') && tg.HapticFeedback.notificationOccurred('warning'); toast(`Час вийшов: крок ${t.step + 1}, ${byId[t.r].name}`); }
+    document.querySelectorAll(`[data-t="${t.id}"]`).forEach(e => e.textContent = t.done ? 'готово' : clock(secondsLeft(t)));
+  }
+}, 500);
+async function keepAwake(on) { try { if (on) wake = await navigator.wakeLock?.request('screen'); else { await wake?.release(); wake = null; } } catch {} }
+function cookSheet() {
+  const { r, por } = cooking(), n = r.steps.length, text = r.steps[cookStep], sec = stepSeconds(text), running = timers.some(t => t.r === r.id && t.step === cookStep && !t.done);
+  return `<div class="sheet cooking" role="dialog" aria-modal="true" aria-label="Готуємо: ${r.name}"><div>
+  <header class="top">${nativeBack ? '' : `<button class="icon" data-act="back" aria-label="Назад до рецепта">${ic('back')}</button>`}<div class="prog"><i style="width:${(cookStep + 1) / n * 100}%"></i></div></header>
+  <p class="soft">${r.name} · крок ${cookStep + 1} з ${n}</p>
+  ${timers.length ? `<div class="chips">${timers.map(t => `<button class="chip" data-act="untimer" data-v="${t.id}" aria-label="Прибрати таймер кроку ${t.step + 1}">Крок ${t.step + 1}: <b data-t="${t.id}">${t.done ? 'готово' : clock(secondsLeft(t))}</b> ✕</button>`).join('')}</div>` : ''}
+  <p class="step" aria-live="polite">${text}</p>
+  ${sec && !running ? `<button class="ghost" data-act="timer" data-v="${sec}">Запустити таймер на ${sec < 60 ? sec + ' с' : sec / 60 + ' хв'}</button>` : ''}
+  <details><summary>Інгредієнти</summary>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${qty(i, q * por)}</b></div>`).join('')}</details>
+  </div><div class="foot"><div class="grid2"><button class="ghost" data-act="step" data-v="-1" ${cookStep ? '' : 'disabled'}>Назад</button><button class="cta" data-act="step" data-v="1">${cookStep + 1 === n ? 'Готово' : 'Далі'}</button></div></div></div>`;
 }
 function swapSheet() {
   const k = +sheetArg, l = swaps(S.plan, k, S.a, P.items);
@@ -181,11 +218,11 @@ function swapSheet() {
 
 const app = document.getElementById('app'); let lastView = '', editing = false;
 function render() {
-  const id = S.done && !editing ? S.tab : S.step ? 'q' + S.step : 'hi', key = id + (sheet || '') + (sheetArg ?? ''), y = scrollY, sy = app.querySelector('.sheet')?.scrollTop, same = key === lastView, find = document.getElementById('find')?.value, focus = document.activeElement?.dataset;
+  const id = S.done && !editing ? S.tab : S.step ? 'q' + S.step : 'hi', key = id + (sheet || '') + (sheetArg ?? '') + (sheet === 'cook' ? cookStep : ''), y = scrollY, sy = app.querySelector('.sheet')?.scrollTop, same = key === lastView, find = document.getElementById('find')?.value, focus = document.activeElement?.dataset;
   const xs = [...app.querySelectorAll('.scroll')].map(e => e.scrollLeft);
   const f = same && focus?.act ? `[data-act="${focus.act}"][data-v="${focus.v ?? ''}"]` : '';
   document.body.className = id === 'hi' ? 'poster' : '';
-  app.innerHTML = (id === 'hi' ? welcome() : id[0] === 'q' ? quiz() : { plan: planView, list: listView, look: lookView, me: meView }[id]()) + (sheet === 'swap' ? swapSheet() : sheet ? recipeSheet() : '') + (msg ? `<div class="toast" role="status">${msg}</div>` : '');
+  app.innerHTML = (id === 'hi' ? welcome() : id[0] === 'q' ? quiz() : { plan: planView, list: listView, look: lookView, me: meView }[id]()) + (sheet === 'swap' ? swapSheet() : sheet === 'cook' ? cookSheet() : sheet ? recipeSheet() : '') + (msg ? `<div class="toast" role="status">${msg}</div>` : '');
   document.body.style.overflow = sheet ? 'hidden' : '';
   if (same) { app.querySelectorAll('.scroll').forEach((e, i) => e.scrollLeft = xs[i] || 0); const s = app.querySelector('.sheet'); if (s) s.scrollTop = sy; const i = document.getElementById('find'); if (i && find) { i.value = find; filter(find); } if (f) app.querySelector(f)?.focus({ preventScroll: true }); }
   else if (!sheet && !lastView.startsWith(id + 'meal') && !lastView.startsWith(id + 'recipe')) scrollTo(0, 0); else scrollTo(0, y);
@@ -195,7 +232,8 @@ function render() {
 const toast = t => { msg = t; render(); setTimeout(() => { msg = ''; app.querySelector('.toast')?.remove(); }, 2200); };
 function filter(q) { q = q.trim().toLowerCase(); app.querySelectorAll('main .opt,main .chips .chip,main .meal').forEach(e => e.hidden = !!q && !e.textContent.toLowerCase().includes(q)); app.querySelectorAll('main section.stack').forEach(s => s.hidden = !s.querySelector('.opt:not([hidden])')); }
 function back() {
-  if (sheet === 'swap') sheet = 'meal'; else if (sheet) sheet = sheetArg = null;
+  if (sheet === 'cook') { sheet = cookFrom; keepAwake(false); }
+  else if (sheet === 'swap') sheet = 'meal'; else if (sheet) sheet = sheetArg = null;
   else if (editing) editing = false; else if (S.done) S.tab = 'plan';
   else do S.step--; while (S.step > 0 && STEPS[S.step - 1].skip?.(S.a));
   save(); render();
@@ -219,8 +257,22 @@ const ACT = {
   tick(x) { const list = shop(), at = current(list), r = list[at].rows.find(y => y.id === x), was = bought(r); tripSel = at; S.ticks = S.ticks.filter(k => !r.keys.includes(k)); if (!was) S.ticks.push(...r.keys); },
   split(n) { S.split = +n; tripSel = null; }, trip(i) { tripSel = +i; }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
   copy() { copy(listText(true)); return false; }, share() { share(listText()); return false; },
+  nostock(i) { delete S.plan.stock[i]; },
+  cook() { cookFrom = sheet; sheet = 'cook'; cookStep = 0; keepAwake(true); },
+  step(d) { const n = cooking().r.steps.length; if (cookStep + +d >= n) { back(); return false; } cookStep = Math.max(0, cookStep + +d); },
+  timer(s) { try { audio ||= new AudioContext(); audio.resume(); } catch {} timers.push({ id: Date.now(), r: cooking().r.id, step: cookStep, end: Date.now() + s * 1000 }); },
+  untimer(id) { timers = timers.filter(t => t.id !== +id); },
+  block(id) {
+    const was = S.a.blocked.includes(id); S.a.blocked = flip(S.a.blocked, id);
+    if (was) { toast('Знову пропонуватиму цю страву'); return; }
+    let now = null, stuck = false;
+    S.plan?.cooks.forEach((c, k) => { if (c.r !== id) return; const x = swaps(S.plan, k, S.a, P.items)[0]; if (x) { c.r = x.r.id; now = x.r.name; } else stuck = true; });
+    if (now) S.ticks = S.ticks.filter(k => shop(1)[0].rows.some(r => r.keys.includes(k)));
+    sheet = sheetArg = null;
+    toast(stuck ? 'Замінити нічим, тож у цьому тижні страва лишилась' : now ? `Більше не запропоную. Замість неї: ${now}` : 'Більше не запропоную');
+  },
   lookf(k) { lookF = k; }, edit(id) { S.step = STEPS.findIndex(s => s.id === id) + 1; editing = true; },
-  reset() { const saved = S.a.saved; S = fresh(); S.a.saved = saved; },
+  reset() { const { saved, blocked } = S.a; S = fresh(); Object.assign(S.a, { saved, blocked }); },
 };
 app.addEventListener('click', e => { const a = e.target.closest('a.go'); if (a && inTg) { e.preventDefault(); return tg.openLink(a.href); } const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; buzz(); if (ACT[b.dataset.act](b.dataset.v) === false) return; save(); if (!app.querySelector('.loadlist')) render(); });
 app.addEventListener('keydown', e => { if (e.target.matches('.gear') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });

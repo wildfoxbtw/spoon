@@ -32,7 +32,8 @@ const DIET = {
 /** Чи підходить страва під відповіді (жорсткі правила: дієта, алергії, «не їм», техніка). */
 export function fits(r, a) {
   const t = T[r.id], m = M[r.id];
-  return a.diets.every(d => DIET[d](t, m))
+  return !(a.blocked || []).includes(r.id)
+    && a.diets.every(d => DIET[d](t, m))
     && !a.allergies.some(x => t.has(x))
     && !a.dislikes.some(x => x.startsWith('tag:') ? t.has(x.slice(4)) : x in r.ing)
     && r.need.every(any => any.some(g => a.gear.includes(g)));
@@ -55,11 +56,13 @@ export function needs(cooks) {
   for (const c of cooks) for (const [i, q] of Object.entries(byId[c.r].ing)) n[i] = (n[i] || 0) + q * c.por;
   return n;
 }
-export function basket(cooks, have, prices) {
+export function basket(cooks, have, prices, stock = {}) {
   const n = needs(cooks), rows = [];
   let total = 0, unknown = 0;
   for (const i in n) {
-    const own = have.includes(i), b = buy(i, n[i], prices[i]);
+    const own = have.includes(i), left = stock[i] || 0;
+    if (!own && n[i] <= left + 1e-6) { rows.push({ id: i, own, pantry: true, need: n[i], cost: 0 }); continue; }
+    const b = { ...buy(i, n[i] - (own ? 0 : left), prices[i]), need: n[i] };
     if (!own) { total += b.cost; if (b.unknown) unknown++; }
     rows.push({ id: i, own, ...b });
   }
@@ -73,9 +76,9 @@ export const SPLITS = { 1: [[0, 1, 2, 3, 4, 5, 6]], 2: [[0, 1, 2, 3], [4, 5, 6]]
  * Список покупок по походах. Продукт купуємо перед днем, коли з нього вперше готують;
  * залишок упаковки переходить на наступні дні. keys — «продукт#день» усіх днів, які покриває рядок.
  */
-export function trips(cooks, slots, have, prices, split = 1) {
+export function trips(cooks, slots, have, prices, split = 1, pantry = {}) {
   const day = cooks.map((_, k) => Math.min(...slots.filter(s => s.k === k).map(s => s.day))); // день приготування
-  const stock = {}, last = {};
+  const stock = { ...pantry }, last = {};
   return SPLITS[split].map(days => {
     const need = {}, on = {};
     cooks.forEach((c, k) => {
@@ -85,15 +88,42 @@ export function trips(cooks, slots, have, prices, split = 1) {
     const rows = [];
     for (const i in need) {
       const keys = [...on[i]].map(d => `${i}#${d}`);
-      if (last[i] && need[i] <= stock[i] + 1e-6) { // вистачає залишку з попередньої покупки
-        stock[i] -= need[i]; last[i].need += need[i]; last[i].keys.push(...keys); continue;
+      if (need[i] <= (stock[i] || 0) + 1e-6) { // вистачає залишку: з минулих тижнів або з попередньої покупки
+        stock[i] -= need[i]; if (last[i]) { last[i].need += need[i]; last[i].keys.push(...keys); } continue;
       }
-      const b = buy(i, need[i] - (stock[i] || 0), prices[i]), row = { id: i, ...b, need: need[i], keys };
+      const had = last[i] ? 0 : stock[i] || 0, b = buy(i, need[i] - (stock[i] || 0), prices[i]), row = { id: i, ...b, need: need[i], had, keys };
       if (!b.unknown) { stock[i] = Math.max(0, (stock[i] || 0) + b.get - need[i]); last[i] = row; }
       rows.push(row);
     }
     return { days, rows };
   }).map(t => ({ ...t, total: t.rows.reduce((s, r) => s + r.cost, 0) }));
+}
+
+// скільки днів залишок ще придатний
+const SHELF = { meat: 3, bread: 4, veg: 10, dairy: 10, frozen: 60, dry: 365, cans: 365, basic: 365 };
+
+/** Залишки як { продукт: кількість }. */
+export const amounts = stock => Object.fromEntries(Object.entries(stock || {}).map(([i, x]) => [i, x.q]));
+
+/**
+ * Що лишиться вдома після плану: старі залишки + куплене (позначене) − те, що вже приготували.
+ * elapsed — скільки днів минуло від початку плану, now — номер сьогоднішнього дня.
+ */
+export function carry(plan, ticks, have, prices, elapsed, now) {
+  if (!plan?.cooks?.length) return plan?.stock || {};
+  const got = {}, used = {}, out = {};
+  for (const t of trips(plan.cooks, plan.slots, have, prices, 7, amounts(plan.stock)))
+    for (const r of t.rows) if (r.get && ticks.includes(r.keys[0])) got[r.id] = (got[r.id] || 0) + r.get;
+  plan.cooks.forEach((c, k) => {
+    const day = Math.min(...plan.slots.filter(s => s.k === k).map(s => s.day));
+    if (elapsed >= 6 || day < elapsed) for (const [i, q] of Object.entries(byId[c.r].ing)) used[i] = (used[i] || 0) + q * c.por;
+  });
+  for (const i of new Set([...Object.keys(plan.stock || {}), ...Object.keys(got)])) {
+    if (have.includes(i)) continue;
+    const q = (plan.stock?.[i]?.q || 0) + (got[i] || 0) - (used[i] || 0), at = got[i] ? now - elapsed : plan.stock[i].at;
+    if (q >= (ING[i].unit === 'pc' ? 1 : 10) && now - at <= SHELF[ING[i].cat]) out[i] = { q: Math.round(q * 10) / 10, at };
+  }
+  return out;
 }
 
 function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -131,7 +161,7 @@ export function pools(a) {
  * Збирає тиждень. Повертає { slots, cooks, empty }.
  * cooks[k] = { r: id страви, por: порцій }, slots = { day, meal, k, left }.
  */
-export function build(a, prices, start, seed = 1) {
+export function build(a, prices, start, seed = 1, stock = {}) {
   const pool = pools(a), rand = rng(seed), { slots, picks } = skeleton(a, start, pool);
   const opts = picks.map(p => p.kind !== 'd' ? pool[p.kind] : p.needLo ? pool.d.filter(r => r.lo) : pool.d);
   const empty = [...new Set(picks.filter((p, k) => !opts[k].length).map(p => p.meal))];
@@ -140,13 +170,14 @@ export function build(a, prices, start, seed = 1) {
   const like = {}; // уподобання + дрібний шум, щоб тижні відрізнялися
   for (const r of RECIPES) like[r.id] = a.moods.filter(m => r.moods.includes(m)).length * 2 + rand() * 2
     + Math.min(3, Object.keys(r.ing).filter(i => a.have.includes(i) && ING[i].cat !== 'basic').length * .7)
-    + ((a.saved || []).includes(r.id) ? 1.5 : 0);
+    + ((a.saved || []).includes(r.id) ? 1.5 : 0)
+    + Math.min(2, Object.keys(r.ing).filter(i => stock[i] && ING[i].cat !== 'basic').length * .7); // доїсти залишки
   const main = r => ['pork', 'beef', 'chicken', 'turkey', 'fish', 'shellfish', 'tofu'].find(t => T[r.id].has(t));
 
   const score = ids => {
     let s = 0; const seen = {};
     ids.forEach((r, k) => { s += like[r.id]; seen[r.id] = (seen[r.id] || 0) + 1; if (seen[r.id] > 1) s -= 6 * (seen[r.id] - 1); const m = main(r); if (k && m && m === main(ids[k - 1])) s -= 1; });
-    const { total } = basket(ids.map((r, k) => ({ r: r.id, por: picks[k].por })), a.have, prices);
+    const { total } = basket(ids.map((r, k) => ({ r: r.id, por: picks[k].por })), a.have, prices, stock);
     const over = Math.max(0, total - a.budget);
     return s - over / a.budget * 150 - (over > 0 ? 5 : 0) - total / a.budget * 2;
   };
@@ -166,9 +197,9 @@ export function build(a, prices, start, seed = 1) {
 
 /** Варіанти заміни для приготування k з різницею у вартості кошика. */
 export function swaps(plan, k, a, prices) {
-  const c = plan.cooks[k], now = basket(plan.cooks, a.have, prices).total, used = new Set(plan.cooks.map(x => x.r));
+  const c = plan.cooks[k], stock = amounts(plan.stock), now = basket(plan.cooks, a.have, prices, stock).total, used = new Set(plan.cooks.map(x => x.r));
   return pools(a)[c.kind].filter(r => !used.has(r.id) && (!c.lo || r.lo)).map(r => ({
-    r, diff: basket(plan.cooks.map((x, j) => j === k ? { ...x, r: r.id } : x), a.have, prices).total - now,
+    r, diff: basket(plan.cooks.map((x, j) => j === k ? { ...x, r: r.id } : x), a.have, prices, stock).total - now,
     m: a.moods.filter(m => r.moods.includes(m)).length,
   })).sort((x, y) => y.m - x.m || x.diff - y.diff);
 }

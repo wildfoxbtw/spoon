@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ING, RECIPES } from '../public/data.js';
-import { trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
+import { carry, trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
 import { parseSize, pick } from '../scripts/sync-prices.mjs';
 
 // Умовні ціни, лише для тестів
@@ -33,3 +33,17 @@ test('поділ по днях нічого не губить і не подво
     }
   }
 });
+test('приховані страви не повертаються в меню', () => { const first = build(base, prices, 0, 9).cooks.map(c => c.r); for (let s = 1; s < 8; s++) assert.ok(build({ ...base, blocked: first }, prices, 0, s).cooks.every(c => !first.includes(c.r))); });
+test('залишки: куплене мінус приготоване переходить далі', () => {
+  const p = build(base, prices, 0, 3), ticks = trips(p.cooks, p.slots, base.have, prices, 7).flatMap(t => t.rows.flatMap(r => r.keys));
+  assert.deepEqual(carry(p, [], base.have, prices, 7, 100), {}, 'нічого не позначено — нічого не лишилось');
+  const left = carry(p, ticks, base.have, prices, 7, 100), all = carry(p, ticks, base.have, prices, 0, 100);
+  assert.ok(Object.keys(left).length > 0);
+  for (const i in left) assert.ok(all[i].q >= left[i].q, i);
+});
+test('залишки зменшують кошик і не дублюються в походах', () => {
+  const p = build(base, prices, 0, 3), full = basket(p.cooks, base.have, prices), stock = Object.fromEntries(full.rows.map(r => [r.id, 1e6]));
+  assert.equal(basket(p.cooks, base.have, prices, stock).total, 0);
+  for (const n of [1, 3, 7]) assert.equal(trips(p.cooks, p.slots, base.have, prices, n, stock).flatMap(t => t.rows).length, 0);
+});
+test('зіпсовне не переноситься надовго', () => { const plan = { cooks: [{ r: 'oatbowl', por: 1 }], slots: [{ day: 0, k: 0 }], stock: { chicken: { q: 300, at: 90 }, rice: { q: 300, at: 90 } } }; assert.deepEqual(Object.keys(carry(plan, [], [], prices, 7, 100)), ['rice']); });
