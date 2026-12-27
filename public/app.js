@@ -1,5 +1,5 @@
 import { ING, RECIPES, CATS, MOODS, DIETS, ALLERGENS, DISLIKES, GEAR } from './data.js';
-import { byId, build, basket, trips, carry, amounts, measure, buy, macros, swaps, portions, fits } from './planner.js';
+import { byId, build, basket, trips, carry, amounts, measure, dayKcal, buy, macros, swaps, portions, fits } from './planner.js';
 import { dish, table, kitchen, cart } from './art.js';
 
 // ——— Telegram
@@ -20,7 +20,7 @@ const nativeBack = v('6.1');
 
 // ——— стан
 const KEY = 'lozhka1', todayIso = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
-const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [], blocked: [] }, plan: null, ticks: [], own: [] });
+const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [], blocked: [], kcal: 0 }, plan: null, ticks: [], own: [] });
 const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a }, ticks: (x.ticks || []).flatMap(t => t.includes('#') ? t : [0, 1, 2, 3, 4, 5, 6].map(d => t + '#' + d)) });
 let S = fresh(), P = { items: {} }, sheet = null, sheetArg = null, msg = '';
 try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = migrate(x); } catch {}
@@ -104,7 +104,7 @@ function make(show) {
     const wd = (date(start).getDay() + 6) % 7, now = Math.floor(Date.now() / 864e5);
     const stock = carry(S.plan, S.ticks, S.a.have, P.items, S.plan ? Math.round((date(start) - date(S.plan.start)) / 864e5) : 0, now);
     const p = build(S.a, P.items, wd, Date.now() & 0xffff, amounts(stock));
-    S.plan = { start, slots: p.slots, cooks: p.cooks, empty: p.empty, stock }; S.ticks = []; tripSel = null; S.done = true; S.tab = 'plan'; save();
+    S.plan = { start, slots: p.slots, cooks: p.cooks, scale: p.scale, empty: p.empty, stock }; S.ticks = []; tripSel = null; S.done = true; S.tab = 'plan'; save();
   };
   if (!show) { go(); return render(); }
   document.body.className = 'poster';
@@ -121,15 +121,22 @@ const hello = () => { const h = new Date().getHours(), n = tg?.initDataUnsafe?.u
 const badge = r => { const m = macros(r); return m.p >= 30 ? 'багато білка' : r.time <= 20 ? 'швидко' : m.kcal <= 420 ? 'легке' : r.moods.includes('ua') ? 'українське' : ''; };
 const unknownNote = n => n ? `<p class="note">Для ${plural(n, 'продукту', 'продуктів', 'продуктів')} ціни немає, тож у сумі їх не враховано.</p>` : '';
 
+const num = n => Math.round(n).toLocaleString('uk-UA');
+function kcalLine({ kcal, target }) {
+  if (!S.a.kcal) return `<p class="soft">${num(kcal)} ккал за день</p>`;
+  const diff = target - kcal, rest = S.a.kcal - target;
+  return `<div class="kcal"><p class="soft"><b>${num(kcal)}</b> з ${num(S.a.kcal)} ккал${diff > target * .1 ? ` · бракує ${num(diff)}` : diff < -target * .1 ? ` · на ${num(-diff)} більше` : ' · у межах цілі'}${rest > 50 ? `. Ще ${num(rest)} — на інші прийоми їжі` : ''}</p><div class="meter"><i style="width:${Math.min(100, kcal / S.a.kcal * 100)}%"></i></div></div>`;
+}
 function planView() {
   const p = S.plan, a = S.a;
   if (!p.cooks.length) return `<main><h1>Меню не склалося</h1><p>Під ваші обмеження не знайшлося страв: ${p.empty.map(m => MEAL[m].toLowerCase()).join(', ')}. Послабте дієту, приберіть щось із «не їм» додайте техніку чи поверніть приховані страви в профілі.</p><button class="cta" data-act="edit" data-v="diet">Змінити відповіді</button></main>`;
   const b = bask(), left = a.budget - b.total, need = shop(1)[0].rows, done = need.filter(bought).length, over = left < 0;
   const past = date(p.start, 7) <= date(todayIso());
+  const scale = p.scale || 1, kc = dayKcal(p.slots, p.cooks, a.kcal, scale);
   return `<main><section class="hero"><div class="head">${logo}<button class="ghost" style="background:#ffffff24" data-act="again">Інший варіант</button></div><h1>${hello()}</h1><div class="tiles"><button class="tile" data-act="tab" data-v="list"><span class="soft">Покупки</span><b>${done} з ${need.length}</b><div class="bar"><i style="width:${need.length ? done / need.length * 100 : 100}%"></i></div></button><div class="tile"><span class="soft">${over ? 'Понад бюджет' : 'Залишиться'}</span><b>${uah(Math.abs(left))}</b><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, b.total / a.budget * 100)}%"></i></div></div></div><p class="soft">Кошик ${uah(b.total)} з ${uah(a.budget)}${pricedAt() ? ` · ціни Сільпо на ${pricedAt()}` : ''}</p></section>
   ${past ? '<p class="note">Цей тиждень уже минув. <button class="ghost" data-act="again">Скласти новий</button></p>' : ''}${over ? `<p class="note bad">Дешевше під ці відповіді не вийшло. Спробуйте «Інший варіант», замініть страву або збільште бюджет.</p>` : ''}${unknownNote(b.unknown)}
   <h2>${plural(p.cooks.length, 'приготування', 'приготування', 'приготувань')} на тиждень</h2>
-  ${Array.from({ length: 7 }, (_, d) => { const ss = p.slots.filter(s => s.day === d).sort((x, y) => ORDER.indexOf(x.meal) - ORDER.indexOf(y.meal)); if (!ss.length) return ''; const dt = date(p.start, d); return `<section class="day"><div><span class="soft">${WD[(dt.getDay() + 6) % 7]}</span><b>${dt.getDate()}</b></div><div>${ss.map(s => { const c = p.cooks[s.k], r = byId[c.r], bd = badge(r); return `<button class="meal" data-act="meal" data-v="${s.k}">${dish(r)}<div><span class="soft">${MEAL[s.meal]}</span> ${!s.left && bd ? `<span class="tag">${bd}</span>` : ''}<b>${r.name}</b><span class="soft">${s.left ? 'уже приготовлено, лише розігріти' : `${r.time} хв · ${uah(cookCost(c))}`}</span></div></button>`; }).join('')}</div></section>`; }).join('')}</main>${tabs()}`;
+  ${Array.from({ length: 7 }, (_, d) => { const ss = p.slots.filter(s => s.day === d).sort((x, y) => ORDER.indexOf(x.meal) - ORDER.indexOf(y.meal)); if (!ss.length) return ''; const dt = date(p.start, d); return `<section class="day"><div><span class="soft">${WD[(dt.getDay() + 6) % 7]}</span><b>${dt.getDate()}</b></div><div>${kcalLine(kc[d])}${ss.map(s => { const c = p.cooks[s.k], r = byId[c.r], bd = badge(r); return `<button class="meal" data-act="meal" data-v="${s.k}">${dish(r)}<div><span class="soft">${MEAL[s.meal]}</span> ${!s.left && bd ? `<span class="tag">${bd}</span>` : ''}<b>${r.name}</b><span class="soft">${s.left ? 'уже приготовлено, лише розігріти' : `${r.time} хв · ${uah(cookCost(c))} · ${Math.round(macros(r).kcal * scale)} ккал`}</span></div></button>`; }).join('')}</div></section>`; }).join('')}</main>${tabs()}`;
 }
 
 const packText = (id, x) => x.unknown ? 'ціну не знайдено' : P.items[id].pieces ? x.packs * P.items[id].pieces + ' шт' : x.packs ? `${x.packs} × ${P.items[id].size >= 1000 ? String(P.items[id].size / 1000).replace('.', ',') + (ING[id].unit === 'ml' ? ' л' : ' кг') : P.items[id].size + { g: ' г', ml: ' мл', pc: ' шт' }[ING[id].unit]}` : `${x.get >= 1000 ? String(x.get / 1000).replace('.', ',') + ' кг' : x.get + ' г'} на вагу`;
@@ -166,17 +173,17 @@ function lookView() {
 function meView() {
   const a = S.a, n = (l, ks) => ks.map(k => l.find(x => x[0] === k)?.[1]).join(', ');
   const rows = [['who', 'Кого годуємо', `${plural(a.adults, 'дорослий', 'дорослих', 'дорослих')}${a.kids ? ', ' + plural(a.kids, 'дитина', 'дитини', 'дітей') : ''}`], ['meals', 'Що плануємо', a.meals.map(m => ({ prep: 'Готую наперед', ...MEAL })[m]).join(', ')], ['budget', 'Бюджет', uah(a.budget)], ['moods', 'Настрій', n(MOODS, a.moods) || 'будь-який'], ['diet', 'Харчування', n(DIETS, a.diets)], ['dislikes', 'Не їм', n(DISLIKES, a.dislikes) || 'їм усе'], ['allergies', 'Алергії', n(ALLERGENS, a.allergies) || 'немає'], ['have', 'Є вдома', plural(a.have.length, 'продукт', 'продукти', 'продуктів')], ['gear', 'Кухня', a.gear.map(g => GEAR[g]).join(', ')]];
-  return `<main><h1>Ваші відповіді</h1><p class="soft">Змініть будь-яку, і меню складеться заново.</p><div class="stack">${rows.map(([k, t, s]) => `<button class="row" data-act="edit" data-v="${k}"><div><span class="soft">${t}</span><h3>${s}</h3></div><span class="soft">Змінити</span></button>`).join('')}</div>${a.blocked.length ? `<section class="stack"><h2>Не пропонувати</h2><p class="soft">Торкніться, щоб повернути страву.</p><div class="chips">${a.blocked.map(id => `<button class="chip" data-act="block" data-v="${id}">${byId[id]?.name} ✕</button>`).join('')}</div></section>` : ''}<button class="ghost" data-act="reset">Почати спочатку</button></main>${tabs()}`;
+  return `<main><h1>Ваші відповіді</h1><p class="soft">Змініть будь-яку, і меню складеться заново.</p><div class="stack">${rows.map(([k, t, s]) => `<button class="row" data-act="edit" data-v="${k}"><div><span class="soft">${t}</span><h3>${s}</h3></div><span class="soft">Змінити</span></button>`).join('')}</div><section class="stack"><h2>Ціль по калоріях на день</h2><p class="soft">На одну дорослу людину. Дорослі порції зменшаться чи збільшаться (від ×0,75 до ×1,5), дитячі не зміняться.</p><div class="chips">${[[0, 'Без цілі'], [1500, '1500'], [1800, '1800'], [2000, '2000'], [2500, '2500']].map(([n, t]) => chip('kcal', n, a.kcal === n, t)).join('')}</div><form id="kcalform" class="head"><input class="field" id="kcal" type="number" inputmode="numeric" min="800" max="5000" step="50" placeholder="Своя, наприклад 2200" aria-label="Своя ціль у ккал" value="${a.kcal || ''}"><button class="ghost">Зберегти</button></form>${S.plan?.cooks.length ? '<button class="ghost" data-act="again">Підібрати меню під ціль</button>' : ''}</section>${a.blocked.length ? `<section class="stack"><h2>Не пропонувати</h2><p class="soft">Торкніться, щоб повернути страву.</p><div class="chips">${a.blocked.map(id => `<button class="chip" data-act="block" data-v="${id}">${byId[id]?.name} ✕</button>`).join('')}</div></section>` : ''}<button class="ghost" data-act="reset">Почати спочатку</button></main>${tabs()}`;
 }
 
 function recipeSheet() {
-  const k = sheet === 'meal' ? +sheetArg : -1, c = S.plan?.cooks[k], r = byId[c ? c.r : sheetArg], por = c ? c.por : 1, m = macros(r), saved = S.a.saved.includes(r.id);
+  const k = sheet === 'meal' ? +sheetArg : -1, c = S.plan?.cooks[k], r = byId[c ? c.r : sheetArg], por = c ? c.por : 1, scale = c ? S.plan.scale || 1 : 1, m = Object.fromEntries(Object.entries(macros(r)).map(([k, x]) => [k, x * scale])), saved = S.a.saved.includes(r.id);
   const parts = [['Білки', m.p, 4, '#8e1b4b'], ['Вуглеводи', m.c, 4, '#f2b632'], ['Жири', m.f, 9, '#6fae4a']], sum = parts.reduce((s, x) => s + x[1] * x[2], 0); let off = 0;
-  const eats = c ? S.plan.slots.filter(s => s.k === k).length : 1, costPer = cookCost({ r: r.id, por: 1 });
+  const eats = c ? S.plan.slots.filter(s => s.k === k).length : 1, costPer = cookCost({ r: r.id, por: scale });
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${r.name}"><div><div class="shead">${nativeBack ? '' : `<button class="icon" data-act="back" aria-label="Закрити">${ic('x')}</button>`}${dish(r)}</div><h1>${r.name}</h1><p class="soft">${r.time} хв · ≈${uah(costPer)} за порцію${eats > 1 ? ' · готуємо одразу на два рази' : ''}</p>
   <div class="acts" ${c ? '' : 'style="grid-template-columns:1fr 1fr"'}><button data-act="saver" data-v="${r.id}" aria-pressed="${saved}">${ic('save')}${saved ? 'Збережено' : 'Зберегти'}</button>${c ? `<button data-act="swap" data-v="${k}">${ic('swap')}Замінити</button>` : ''}<button data-act="sharer" data-v="${r.id}">${ic('share')}Поділитися</button></div>
   <button class="cta" data-act="cook">Почати готувати</button>
-  <section class="macro"><svg viewBox="0 0 120 120" role="img" aria-label="${Math.round(m.kcal)} ккал">${parts.map(([, g, kc, col]) => { const f = g * kc / sum * 100, o = off; off += f; return `<circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${Math.max(0, f - 1.2)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`; }).join('')}<text x="60" y="62" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="23" fill="currentColor">${Math.round(m.kcal)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">ккал</text></svg><div>${parts.map(([t, g, , col]) => `<div class="kv" style="padding:6px 0"><span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};margin-inline-end:8px"></span>${t}</span><b>${Math.round(g)} г</b></div>`).join('')}<p class="soft" style="margin-top:6px">на дорослу порцію, орієнтовно</p></div></section>
+  <section class="macro"><svg viewBox="0 0 120 120" role="img" aria-label="${Math.round(m.kcal)} ккал">${parts.map(([, g, kc, col]) => { const f = g * kc / sum * 100, o = off; off += f; return `<circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${Math.max(0, f - 1.2)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`; }).join('')}<text x="60" y="62" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="23" fill="currentColor">${Math.round(m.kcal)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">ккал</text></svg><div>${parts.map(([t, g, , col]) => `<div class="kv" style="padding:6px 0"><span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};margin-inline-end:8px"></span>${t}</span><b>${Math.round(g)} г</b></div>`).join('')}<p class="soft" style="margin-top:6px">на дорослу порцію${scale === 1 ? '' : ` (×${String(scale).replace('.', ',')} під вашу ціль)`}, орієнтовно</p></div></section>
   <section><div class="head"><h2>Інгредієнти</h2><span class="soft">${c ? `на ${plural(eats * (S.a.adults + S.a.kids), 'порцію', 'порції', 'порцій')}` : 'на 1 порцію'}</span></div>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${rqty(i, q * por)}</b></div>`).join('')}${Object.keys(r.ing).some(i => measure(i, 100)) ? '<p class="soft" style="margin-top:8px">Склянка — 250 мл, ложки з невеликою гіркою.</p>' : ''}</section>
   <section class="stack"><h2>Приготування</h2><ol>${r.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol></section>
   <button class="ghost" data-act="block" data-v="${r.id}">${S.a.blocked.includes(r.id) ? 'Пропонувати цю страву знову' : 'Не пропонувати цю страву'}</button></div></div>`;
@@ -259,6 +266,7 @@ const ACT = {
   tick(x) { const list = shop(), at = current(list), r = list[at].rows.find(y => y.id === x), was = bought(r); tripSel = at; S.ticks = S.ticks.filter(k => !r.keys.includes(k)); if (!was) S.ticks.push(...r.keys); },
   split(n) { S.split = +n; tripSel = null; }, trip(i) { tripSel = +i; }, unown(x) { S.a.have = S.a.have.filter(y => y !== x); }, owntick(i) { S.own[i].d = !S.own[i].d; }, owndel(i) { S.own.splice(i, 1); },
   copy() { copy(listText(true)); return false; }, share() { share(listText()); return false; },
+  kcal(n) { S.a.kcal = +n; },
   nostock(i) { delete S.plan.stock[i]; },
   cook() { cookFrom = sheet; sheet = 'cook'; cookStep = 0; keepAwake(true); },
   step(d) { const n = cooking().r.steps.length; if (cookStep + +d >= n) { back(); return false; } cookStep = Math.max(0, cookStep + +d); },
@@ -280,7 +288,7 @@ app.addEventListener('click', e => { const a = e.target.closest('a.go'); if (a &
 app.addEventListener('keydown', e => { if (e.target.matches('.gear') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) back(); });
 app.addEventListener('input', e => { if (e.target.id === 'budget') { S.a.budget = +e.target.value; e.target.style.setProperty('--p', (S.a.budget - 500) / 95 + '%'); document.getElementById('bnum').textContent = uah(S.a.budget); buzz(); save(); } if (e.target.id === 'find') filter(e.target.value); });
-app.addEventListener('submit', e => { e.preventDefault(); const n = document.getElementById('add').value.trim(); if (n) { S.own.push({ n }); save(); render(); } });
+app.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'kcalform') { const k = Math.round(+document.getElementById('kcal').value); S.a.kcal = k ? Math.min(5000, Math.max(800, k)) : 0; save(); toast(S.a.kcal ? `Ціль: ${num(S.a.kcal)} ккал на день` : 'Ціль прибрано'); return; } const n = document.getElementById('add').value.trim(); if (n) { S.own.push({ n }); save(); render(); } });
 
 async function prices() {
   if (window.LOZHKA_PRICES) return window.LOZHKA_PRICES;

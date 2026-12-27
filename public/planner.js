@@ -29,6 +29,33 @@ const DIET = {
   protein: (t, m) => m.p >= 25,
 };
 
+// яку частину денної норми зазвичай дає кожен прийом їжі
+const KCAL_SHARE = { breakfast: .25, lunch: .35, box: .35, dinner: .35 };
+
+/**
+ * Калорії за днями на одну дорослу порцію (scale — у скільки разів змінено порцію): kcal — з меню, target — частка денної цілі,
+ * що припадає на заплановані цього дня прийоми їжі.
+ */
+export function dayKcal(slots, cooks, goal = 0, scale = 1) {
+  const days = {};
+  for (const s of slots) (days[s.day] ||= []).push(s);
+  return Object.fromEntries(Object.entries(days).map(([d, ss]) => {
+    const meals = ss.map(s => s.meal);
+    // ланчбокс поряд з обідом — це перекус, а не ще один повноцінний прийом
+    const share = meals.reduce((sum, m) => sum + (m === 'box' && meals.includes('lunch') ? .15 : KCAL_SHARE[m]), 0);
+    return [d, { kcal: ss.reduce((sum, s) => sum + M[cooks[s.k].r].kcal * scale, 0), target: goal * Math.min(1, share) }];
+  }));
+}
+
+/** У скільки разів змінити дорослу порцію, щоб тиждень у середньому відповідав цілі (0,75–1,5). */
+function kcalScale(slots, cooks, goal) {
+  if (!goal) return 1;
+  const days = Object.values(dayKcal(slots, cooks, goal)), sum = k => days.reduce((s, d) => s + d[k], 0);
+  return Math.round(Math.min(1.5, Math.max(.75, sum('target') / sum('kcal'))) * 20) / 20;
+}
+/** Порції на приготування з урахуванням дорослої порції; дитячі не змінюються. */
+const scaled = (a, por, f) => por * (a.adults * f + a.kids * KID) / portions(a);
+
 /** Чи підходить страва під відповіді (жорсткі правила: дієта, алергії, «не їм», техніка). */
 export function fits(r, a) {
   const t = T[r.id], m = M[r.id];
@@ -191,7 +218,9 @@ export function build(a, prices, start, seed = 1, stock = {}) {
   const score = ids => {
     let s = 0; const seen = {};
     ids.forEach((r, k) => { s += like[r.id]; seen[r.id] = (seen[r.id] || 0) + 1; if (seen[r.id] > 1) s -= 6 * (seen[r.id] - 1); const m = main(r); if (k && m && m === main(ids[k - 1])) s -= 1; });
-    const { total } = basket(ids.map((r, k) => ({ r: r.id, por: picks[k].por })), a.have, prices, stock);
+    const cooks = ids.map((r, k) => ({ r: r.id, por: picks[k].por })), f = kcalScale(slots, cooks, a.kcal);
+    const { total } = basket(cooks.map(c => ({ ...c, por: scaled(a, c.por, f) })), a.have, prices, stock);
+    if (a.kcal) for (const day of Object.values(dayKcal(slots, cooks, a.kcal, f))) s -= Math.abs(day.kcal - day.target) / day.target * 8;
     const over = Math.max(0, total - a.budget);
     return s - over / a.budget * 150 - (over > 0 ? 5 : 0) - total / a.budget * 2;
   };
@@ -206,7 +235,8 @@ export function build(a, prices, start, seed = 1, stock = {}) {
       if (s > bestS) { bestS = s; best = cur; }
     }
   }
-  return { slots, cooks: best.map((r, k) => ({ r: r.id, por: picks[k].por, kind: picks[k].kind, lo: picks[k].needLo })), empty: [] };
+  const cooks = best.map((r, k) => ({ r: r.id, por: picks[k].por, kind: picks[k].kind, lo: picks[k].needLo })), scale = kcalScale(slots, cooks, a.kcal);
+  return { slots, cooks: cooks.map(c => ({ ...c, por: scaled(a, c.por, scale) })), scale, empty: [] };
 }
 
 /** Варіанти заміни для приготування k з різницею у вартості кошика. */

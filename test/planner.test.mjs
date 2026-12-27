@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ING, RECIPES } from '../public/data.js';
-import { measure, carry, trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
+import { dayKcal, measure, carry, trips, build, basket, buy, byId, allergensOf, fits } from '../public/planner.js';
 import { parseSize, pick } from '../scripts/sync-prices.mjs';
 
 // Умовні ціни, лише для тестів
@@ -49,3 +49,15 @@ test('залишки зменшують кошик і не дублюються 
 test('зіпсовне не переноситься надовго', () => { const plan = { cooks: [{ r: 'oatbowl', por: 1 }], slots: [{ day: 0, k: 0 }], stock: { chicken: { q: 300, at: 90 }, rice: { q: 300, at: 90 } } }; assert.deepEqual(Object.keys(carry(plan, [], [], prices, 7, 100)), ['rice']); });
 test('без супів: перших страв у меню немає, а карі й чилі лишаються', () => { const a = { ...base, dislikes: ['dish:soup'] }; for (let s = 1; s < 10; s++) assert.ok(build(a, prices, 0, s).cooks.every(c => !byId[c.r].soup)); assert.equal(RECIPES.filter(r => r.soup).length, 6); assert.ok(fits(byId.curry, a)); assert.ok(!fits(byId.borsch, a)); });
 test('крупи й цукор мають міру в склянках або ложках', () => { const m = (i, g) => measure(i, g).replace(/\u00a0/g, ' '); assert.equal(m('buckwheat', 140), '⅔ скл.'); assert.equal(m('rice', 110), '½ скл.'); assert.equal(m('sugar', 20), '1 ст. л.'); assert.equal(m('sugar', 10), '1 ч. л.'); assert.equal(m('oats', 120), '1¼ скл.'); assert.equal(measure('potato', 500), ''); });
+test('ціль по калоріях зсуває меню в її бік', () => {
+  const a = { ...base, meals: ['breakfast', 'lunch', 'dinner'], budget: 10000 };
+  const avg = goal => { let sum = 0, n = 0; for (let s = 1; s < 6; s++) { const p = build({ ...a, kcal: goal }, prices, 0, s); for (const d of Object.values(dayKcal(p.slots, p.cooks, goal, p.scale))) { sum += d.kcal; n++; } } return sum / n; };
+  assert.ok(avg(2500) > avg(1200) + 200, `${avg(2500)} / ${avg(1200)}`);
+});
+test('порції під ціль потрапляють і в кошик, без цілі все як було', () => {
+  const a = { ...base, meals: ['breakfast', 'lunch', 'dinner'], budget: 10000 };
+  assert.equal(build(a, prices, 0, 2).scale, 1);
+  const p = build({ ...a, kcal: 2500 }, prices, 0, 2);
+  assert.ok(p.scale > 1.2);
+  p.cooks.forEach((c, k) => { const n = p.slots.filter(s => s.k === k).length; assert.ok(Math.abs(c.por - (2 * p.scale + .6) * n) < 1e-6); });
+});
