@@ -1,3 +1,4 @@
+import { ABOUT } from '../public/about.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ING, RECIPES } from '../public/data.js';
@@ -68,4 +69,8 @@ test('зміна цілі перераховує порції тих самих 
   assert.deepEqual(up.cooks.map(c => c.r), p.cooks.map(c => c.r));
   assert.ok(up.cooks.every((c, k) => c.por > p.cooks[k].por));
   for (const off of [{ ...a, kcal: 0 }, { ...a, kcal: 2500, fit: false }]) { const back = rescale({ ...p, ...up }, off); assert.equal(back.scale, 1); back.cooks.forEach((c, k) => assert.ok(Math.abs(c.por - p.cooks[k].por) < 1e-6)); }
+});
+test('кожна страва має опис: кухня, смак, аромат', () => {
+  assert.deepEqual(Object.keys(ABOUT).sort(), RECIPES.map(r => r.id).sort());
+  for (const x of Object.values(ABOUT)) assert.ok(x.length === 4 && x.every(t => t.length > 2));
 });

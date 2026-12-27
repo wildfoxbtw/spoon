@@ -1,3 +1,4 @@
+import { ABOUT } from './about.js';
 import { ING, RECIPES, CATS, MOODS, DIETS, ALLERGENS, DISLIKES, GEAR } from './data.js';
 import { byId, build, basket, trips, carry, amounts, measure, dayKcal, rescale, buy, macros, swaps, portions, fits } from './planner.js';
 import { dish, table, kitchen, cart } from './art.js';
@@ -22,8 +23,10 @@ const nativeBack = v('6.1');
 const KEY = 'lozhka1', todayIso = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
 const fresh = () => ({ t: 0, step: 0, tab: 'plan', done: false, a: { adults: 2, kids: 0, meals: ['dinner'], breakfastDays: [0, 1, 2, 3, 4, 5, 6], lunchDays: [0, 1, 2, 3, 4, 5, 6], boxDays: [0, 1, 2, 3, 4], budget: 0, moods: ['quick', 'family'], diets: ['all'], dislikes: [], allergies: [], have: ['salt', 'oil', 'blackpepper', 'sugar'], gear: ['hob', 'oven', 'microwave'], saved: [], blocked: [], kcal: 0, fit: true }, plan: null, ticks: [], own: [] });
 const migrate = x => ({ ...x, a: { ...fresh().a, ...x.a }, ticks: (x.ticks || []).flatMap(t => t.includes('#') ? t : [0, 1, 2, 3, 4, 5, 6].map(d => t + '#' + d)) });
+let ask = null; // вікно підтвердження: { title, text, yes, no, run, cancel }
 let S = fresh(), P = { items: {} }, sheet = null, sheetArg = null, msg = '';
-try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = migrate(x); } catch {}
+const restored = x => { if (x.undo) { x.a = x.undo; delete x.undo; } return migrate(x); };
+try { const x = JSON.parse(localStorage.getItem(KEY)); if (x?.a) S = restored(x); } catch {}
 
 const cloud = v('6.9') ? tg.CloudStorage : null; let cloudT;
 function save() {
@@ -37,7 +40,7 @@ function save() {
 function loadCloud() {
   cloud?.getItem('n', (e, n) => { if (e || !+n) return;
     const keys = Array.from({ length: +n }, (_, i) => 's' + i);
-    cloud.getItems(keys, (e2, r) => { try { const x = JSON.parse(keys.map(k => r[k]).join('')); if (x.a && x.t > S.t) { S = migrate(x); render(); } } catch {} }); });
+    cloud.getItems(keys, (e2, r) => { try { const x = JSON.parse(keys.map(k => r[k]).join('')); if (x.a && x.t > S.t) { S = restored(x); render(); } } catch {} }); });
 }
 
 // ——— формат
@@ -181,7 +184,7 @@ function listView() {
 let lookF = 'all';
 function lookView() {
   const rs = RECIPES.filter(r => lookF === 'all' ? true : lookF === 'fit' ? fits(r, S.a) : lookF === 'saved' ? S.a.saved.includes(r.id) : r.moods.includes(lookF));
-  return `<main><h1>Усі страви</h1><input class="field" id="find" type="search" placeholder="Назва страви" aria-label="Пошук страви"><div class="scroll">${[['all', 'Усі'], ['fit', 'Мені підходять'], ['saved', 'Збережені'], ...MOODS].map(([k, t]) => chip('lookf', k, lookF === k, t)).join('')}</div>${rs.length ? `<div class="stack">${rs.map(r => `<button class="meal" data-act="recipe" data-v="${r.id}">${dish(r)}<div><b>${r.name}</b><span class="soft">${r.time} хв · ${Math.round(macros(r).kcal)} ккал</span></div></button>`).join('')}</div>` : '<p class="note">Тут поки порожньо. Відкрийте страву й натисніть «Зберегти».</p>'}</main>${tabs()}`;
+  return `<main><h1>Усі страви</h1><input class="field" id="find" type="search" placeholder="Назва страви" aria-label="Пошук страви"><div class="scroll">${[['all', 'Усі'], ['fit', 'Мені підходять'], ['saved', 'Збережені'], ...MOODS].map(([k, t]) => chip('lookf', k, lookF === k, t)).join('')}</div>${rs.length ? `<div class="stack">${rs.map(r => `<button class="meal" data-act="recipe" data-v="${r.id}">${dish(r)}<div><b>${r.name}</b><span class="soft">${r.time} хв · ${Math.round(macros(r).kcal)} ккал</span><span class="soft">${ABOUT[r.id][0]}</span></div></button>`).join('')}</div>` : '<p class="note">Тут поки порожньо. Відкрийте страву й натисніть «Зберегти».</p>'}</main>${tabs()}`;
 }
 function meView() {
   const a = S.a, n = (l, ks) => ks.map(k => l.find(x => x[0] === k)?.[1]).join(', ');
@@ -189,12 +192,14 @@ function meView() {
   return `<main><h1>Ваші відповіді</h1><p class="soft">Змініть будь-яку, і меню складеться заново.</p><div class="stack">${rows.map(([k, t, s]) => `<button class="row" data-act="edit" data-v="${k}"><div><span class="soft">${t}</span><h3>${s}</h3></div><span class="soft">Змінити</span></button>`).join('')}</div><section class="stack"><h2>Ціль по калоріях на день</h2><p class="soft">На одну дорослу людину. Дорослі порції зменшаться чи збільшаться (від ×0,75 до ×2), дитячі не зміняться.</p><div class="chips">${[[0, 'Без цілі'], [1500, '1500'], [1800, '1800'], [2000, '2000'], [2500, '2500']].map(([n, t]) => chip('kcal', n, a.kcal === n, t)).join('')}</div><form id="kcalform" class="head"><input class="field" id="kcal" type="number" inputmode="numeric" min="800" max="5000" step="50" placeholder="Своя, наприклад 2200" aria-label="Своя ціль у ккал" value="${a.kcal || ''}"><button class="ghost">Зберегти</button></form>${a.kcal ? `<h3>Змінювати порції під ціль</h3><div class="chips">${chip('fit', '1', a.fit, 'Так')}${chip('fit', '0', !a.fit, 'Ні, звичайні порції')}</div>${S.plan?.cooks.length ? `<p class="note">Зараз у меню порції ${times(S.plan.scale || 1)}.</p>` : ''}` : ''}${S.plan?.cooks.length ? '<button class="ghost" data-act="again">Підібрати інші страви під ціль</button>' : ''}</section>${a.blocked.length ? `<section class="stack"><h2>Не пропонувати</h2><p class="soft">Торкніться, щоб повернути страву.</p><div class="chips">${a.blocked.map(id => `<button class="chip" data-act="block" data-v="${id}">${byId[id]?.name} ✕</button>`).join('')}</div></section>` : ''}<button class="ghost" data-act="reset">Почати спочатку</button></main>${tabs()}`;
 }
 
+const about = id => { const [from, taste, smell, note] = ABOUT[id]; return `<section class="about"><p>${note}</p><dl><dt>Кухня</dt><dd>${from}</dd><dt>Смак</dt><dd>${taste}</dd><dt>Аромат</dt><dd>${smell}</dd></dl></section>`; };
 function recipeSheet() {
   const k = sheet === 'meal' ? +sheetArg : -1, c = S.plan?.cooks[k], r = byId[c ? c.r : sheetArg], por = c ? c.por : 1, scale = c ? S.plan.scale || 1 : 1, m = Object.fromEntries(Object.entries(macros(r)).map(([k, x]) => [k, x * scale])), saved = S.a.saved.includes(r.id);
   const parts = [['Білки', m.p, 4, '#8e1b4b'], ['Вуглеводи', m.c, 4, '#f2b632'], ['Жири', m.f, 9, '#6fae4a']], sum = parts.reduce((s, x) => s + x[1] * x[2], 0); let off = 0;
   const eats = c ? S.plan.slots.filter(s => s.k === k).length : 1, costPer = cookCost({ r: r.id, por: scale });
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${r.name}"><div><div class="shead">${nativeBack ? '' : `<button class="icon" data-act="back" aria-label="Закрити">${ic('x')}</button>`}${dish(r)}</div><h1>${r.name}</h1><p class="soft">${r.time} хв · ≈${uah(costPer)} за порцію${eats > 1 ? ' · готуємо одразу на два рази' : ''}</p>
   <div class="acts" ${c ? '' : 'style="grid-template-columns:1fr 1fr"'}><button data-act="saver" data-v="${r.id}" aria-pressed="${saved}">${ic('save')}${saved ? 'Збережено' : 'Зберегти'}</button>${c ? `<button data-act="swap" data-v="${k}">${ic('swap')}Замінити</button>` : ''}<button data-act="sharer" data-v="${r.id}">${ic('share')}Поділитися</button></div>
+  ${about(r.id)}
   <button class="cta" data-act="cook">Почати готувати</button>
   <section class="macro"><svg viewBox="0 0 120 120" role="img" aria-label="${Math.round(m.kcal)} ккал">${parts.map(([, g, kc, col]) => { const f = g * kc / sum * 100, o = off; off += f; return `<circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${Math.max(0, f - 1.2)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`; }).join('')}<text x="60" y="62" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="23" fill="currentColor">${Math.round(m.kcal)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">ккал</text></svg><div>${parts.map(([t, g, , col]) => `<div class="kv" style="padding:6px 0"><span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};margin-inline-end:8px"></span>${t}</span><b>${Math.round(g)} г</b></div>`).join('')}<p class="soft" style="margin-top:6px">на дорослу порцію${scale === 1 ? '' : ` (×${String(scale).replace('.', ',')} під вашу ціль)`}, орієнтовно</p></div></section>
   <section><div class="head"><h2>Інгредієнти</h2><span class="soft">${c ? `на ${plural(eats * (S.a.adults + S.a.kids), 'порцію', 'порції', 'порцій')}` : 'на 1 порцію'}</span></div>${Object.entries(r.ing).map(([i, q]) => `<div class="kv"><span>${ING[i].emoji} ${ING[i].name}</span><b>${rqty(i, q * por)}</b></div>`).join('')}${Object.keys(r.ing).some(i => measure(i, 100)) ? '<p class="soft" style="margin-top:8px">Склянка — 250 мл, ложки з невеликою гіркою.</p>' : ''}</section>
@@ -238,25 +243,36 @@ function swapSheet() {
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Замінити страву"><div style="padding-top:calc(14px + var(--top,0px))">${nativeBack ? '' : `<button class="icon" data-act="back" aria-label="Назад">${ic('back')}</button>`}<h1>На що замінити?</h1><p class="soft">Поруч видно, як зміниться сума кошика.</p><div class="stack">${l.map(({ r, diff }) => `<button class="meal" style="grid-template-columns:76px minmax(0,1fr) auto" data-act="doswap" data-v="${r.id}">${dish(r)}<div><b>${r.name}</b><span class="soft">${r.time} хв</span></div><b style="white-space:nowrap;color:var(${diff > .5 ? '--bad' : '--dill'})">${Math.abs(diff) < .5 ? '±0 ₴' : (diff > 0 ? '+' : '−') + uah(Math.abs(diff))}</b></button>`).join('') || '<p class="note">Інших страв під ваші відповіді немає.</p>'}</div></div></div>`;
 }
 
+const hasPlan = () => !!S.plan?.cooks.length && date(S.plan.start, 7) > date(todayIso()); // минулий тиждень втрачати не шкода
+const sameAnswers = (a, b) => { const norm = x => JSON.stringify(Object.keys(x).sort().map(k => [k, Array.isArray(x[k]) ? [...x[k]].sort() : x[k]])); return norm(a) === norm(b); };
+/** Відмова від змін: повертаємо відповіді, якими складене поточне меню. */
+function discardEdit() { if (S.undo) S.a = S.undo; delete S.undo; editing = false; }
+function confirmNewWeek(run, extra) {
+  if (!hasPlan()) return run();
+  ask = { title: 'Скласти меню заново?', text: 'Поточні страви на тиждень і ваші заміни зміняться, а позначки в списку покупок скинуться. Уже куплене врахується як залишки.', yes: 'Так, скласти нове меню', no: 'Ні, залишити як є', run, ...extra };
+}
+const confirmSheet = () => `<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby="ask-d"><div><h2 id="ask-t">${ask.title}</h2><p id="ask-d">${ask.text}</p><button class="cta" data-act="yes">${ask.yes}</button><button class="ghost" data-act="no">${ask.no}</button></div></div>`;
+
 const app = document.getElementById('app'); let lastView = '', editing = false;
 function render() {
   const id = S.done && !editing ? S.tab : S.step ? 'q' + S.step : 'hi', key = id + (sheet || '') + (sheetArg ?? '') + (sheet === 'cook' ? cookStep : ''), y = scrollY, sy = app.querySelector('.sheet')?.scrollTop, same = key === lastView, find = document.getElementById('find')?.value, focus = document.activeElement?.dataset;
   const xs = [...app.querySelectorAll('.scroll')].map(e => e.scrollLeft);
   const f = same && focus?.act ? `[data-act="${focus.act}"][data-v="${focus.v ?? ''}"]` : '';
   document.body.className = id === 'hi' ? 'poster' : '';
-  app.innerHTML = (id === 'hi' ? welcome() : id[0] === 'q' ? quiz() : { plan: planView, list: listView, look: lookView, me: meView }[id]()) + (sheet === 'swap' ? swapSheet() : sheet === 'cook' ? cookSheet() : sheet ? recipeSheet() : '') + (msg ? `<div class="toast" role="status">${msg}</div>` : '');
-  document.body.style.overflow = sheet ? 'hidden' : '';
+  app.innerHTML = (id === 'hi' ? welcome() : id[0] === 'q' ? quiz() : { plan: planView, list: listView, look: lookView, me: meView }[id]()) + (sheet === 'swap' ? swapSheet() : sheet === 'cook' ? cookSheet() : sheet ? recipeSheet() : '') + (ask ? confirmSheet() : '') + (msg ? `<div class="toast" role="status">${msg}</div>` : '');
+  document.body.style.overflow = sheet || ask ? 'hidden' : '';
   if (same) { app.querySelectorAll('.scroll').forEach((e, i) => e.scrollLeft = xs[i] || 0); const s = app.querySelector('.sheet'); if (s) s.scrollTop = sy; const i = document.getElementById('find'); if (i && find) { i.value = find; filter(find); } if (f) app.querySelector(f)?.focus({ preventScroll: true }); }
   else if (!sheet && !lastView.startsWith(id + 'meal') && !lastView.startsWith(id + 'recipe')) scrollTo(0, 0); else scrollTo(0, y);
   lastView = key;
-  if (nativeBack) (id === 'hi' || (S.done && !sheet && !editing && S.tab === 'plan')) ? tg.BackButton.hide() : tg.BackButton.show();
+  if (nativeBack) (id === 'hi' || (S.done && !ask && !sheet && !editing && S.tab === 'plan')) ? tg.BackButton.hide() : tg.BackButton.show();
 }
 const toast = t => { msg = t; render(); setTimeout(() => { msg = ''; app.querySelector('.toast')?.remove(); }, 2200); };
 function filter(q) { q = q.trim().toLowerCase(); app.querySelectorAll('main .opt,main .chips .chip,main .meal').forEach(e => e.hidden = !!q && !e.textContent.toLowerCase().includes(q)); app.querySelectorAll('main section.stack').forEach(s => s.hidden = !s.querySelector('.opt:not([hidden])')); }
 function back() {
+  if (ask) return ACT.no(), save(), render();
   if (sheet === 'cook') { sheet = cookFrom; keepAwake(false); }
   else if (sheet === 'swap') sheet = 'meal'; else if (sheet) sheet = sheetArg = null;
-  else if (editing) editing = false; else if (S.done) S.tab = 'plan';
+  else if (editing) discardEdit(); else if (S.done) S.tab = 'plan';
   else do S.step--; while (S.step > 0 && STEPS[S.step - 1].skip?.(S.a));
   save(); render();
 }
@@ -266,8 +282,15 @@ const copy = t => navigator.clipboard.writeText(t).then(() => toast('Скопі�
 const share = t => inTg ? tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(location.origin + location.pathname) + '&text=' + encodeURIComponent(t)) : navigator.share ? navigator.share({ text: t }).catch(e => e.name !== 'AbortError' && copy(t)) : copy(t);
 
 const ACT = {
-  next() { if (editing) { editing = false; return make(true); } if (S.step === STEPS.length) return make(true); do S.step++; while (STEPS[S.step - 1].skip?.(S.a)); },
-  back, tab(x) { S.tab = x; }, again() { make(false); toast('Готово, ось новий тиждень'); },
+  next() {
+    if (editing) {
+      const apply = () => { delete S.undo; editing = false; make(true); };
+      if (S.undo && sameAnswers(S.a, S.undo)) return discardEdit();
+      return confirmNewWeek(apply, { no: 'Ні, скасувати зміни', cancel: discardEdit });
+    }
+    if (S.step === STEPS.length) return make(true); do S.step++; while (STEPS[S.step - 1].skip?.(S.a)); },
+  back, tab(x) { S.tab = x; }, again() { confirmNewWeek(() => { make(false); toast('Готово, ось новий тиждень'); }); },
+  yes() { const q = ask; ask = null; q.run(); }, no() { const q = ask; ask = null; q.cancel?.(); },
   inc(k) { S.a[k]++; }, dec(k) { S.a[k]--; },
   meals(x) { S.a.meals = flip(S.a.meals, x); if (!editing) S.a.budget = 0; }, breakfastDays(x) { S.a.breakfastDays = flip(S.a.breakfastDays, +x); }, lunchDays(x) { S.a.lunchDays = flip(S.a.lunchDays, +x); }, boxDays(x) { S.a.boxDays = flip(S.a.boxDays, +x); },
   moods(x) { S.a.moods = flip(S.a.moods, x); }, dislikes(x) { S.a.dislikes = flip(S.a.dislikes, x); }, have(x) { S.a.have = flip(S.a.have, x); }, gear(x) { S.a.gear = flip(S.a.gear, x); },
@@ -295,12 +318,14 @@ const ACT = {
     sheet = sheetArg = null;
     toast(stuck ? 'Замінити нічим, тож у цьому тижні страва лишилась' : now ? `Більше не запропоную. Замість неї: ${now}` : 'Більше не запропоную');
   },
-  lookf(k) { lookF = k; }, edit(id) { S.step = STEPS.findIndex(s => s.id === id) + 1; editing = true; },
-  reset() { const { saved, blocked } = S.a; S = fresh(); Object.assign(S.a, { saved, blocked }); },
+  lookf(k) { lookF = k; }, edit(id) { S.undo = structuredClone(S.a); S.step = STEPS.findIndex(s => s.id === id) + 1; editing = true; },
+  reset() {
+    ask = { title: 'Почати спочатку?', text: 'Зникнуть ваші відповіді, меню на тиждень, позначки покупок і додані вами товари. Збережені та приховані страви лишаться.', yes: 'Так, почати спочатку', no: 'Ні, залишити як є', run: () => { const { saved, blocked } = S.a; S = fresh(); Object.assign(S.a, { saved, blocked }); } };
+  },
 };
 app.addEventListener('click', e => { const a = e.target.closest('a.go'); if (a && inTg) { e.preventDefault(); return tg.openLink(a.href); } const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; buzz(); if (ACT[b.dataset.act](b.dataset.v) === false) return; save(); if (!app.querySelector('.loadlist')) render(); });
 app.addEventListener('keydown', e => { if (e.target.matches('.gear') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) back(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (sheet || ask)) back(); });
 app.addEventListener('input', e => { if (e.target.id === 'budget') { S.a.budget = +e.target.value; e.target.style.setProperty('--p', (S.a.budget - 500) / 95 + '%'); document.getElementById('bnum').textContent = uah(S.a.budget); buzz(); save(); } if (e.target.id === 'find') filter(e.target.value); });
 app.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'kcalform') { const k = Math.round(+document.getElementById('kcal').value); S.a.kcal = k ? Math.min(5000, Math.max(800, k)) : 0; refit(goalText()); return; } const n = document.getElementById('add').value.trim(); if (n) { S.own.push({ n }); save(); render(); } });
 

@@ -71,6 +71,8 @@ ol{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}ol l
 .cooking{padding-bottom:110px}.cooking .top{padding:calc(14px + var(--top,0px)) 0 0}.step{font-size:23px;line-height:1.4;min-height:4.2em}
 .cooking .foot .ghost{min-height:56px;border-radius:18px}.ghost[disabled]{opacity:.4}
 .kcal{padding-bottom:4px}.meter{height:7px;border-radius:9px;background:var(--tint);overflow:hidden;margin-top:5px}.meter i{display:block;height:100%;background:var(--dill);border-radius:9px}
+.about p{margin:0 0 10px}.about dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;background:var(--tint);border-radius:16px;padding:12px 14px}.about dt{font-weight:650}.about dd{margin:0}
+.ask{position:fixed;inset:0;z-index:8;background:#0008;display:flex;align-items:flex-end}.ask>div{width:100%;max-width:560px;max-height:90%;overflow-y:auto;margin:auto auto 0;background:var(--bg);border-radius:24px 24px 0 0;padding:20px 16px calc(16px + var(--bot,0px));display:grid;gap:12px}.ask h2,.ask p{margin:0}.ask .ghost{min-height:56px;border-radius:18px}
 .toast{position:fixed;left:50%;bottom:98px;translate:-50%;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;z-index:9;width:max-content;max-width:86vw;text-align:center}
 .note{background:var(--tint);border-radius:18px;padding:14px 16px;font-size:14px}
 [hidden]{display:none!important}
